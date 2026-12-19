@@ -244,6 +244,7 @@ const Stage = {
     ctx.globalAlpha = this.L.edge;
     ctx.drawImage(SET.vignette(), 0, 0, this.W, this.HGT);
     ctx.restore();
+    SET.drawFrame(ctx);   // 戏台边框在最上层（UI 在 Flow 里画，盖在框上）
     // 亮相：别处压暗。夜里幕本来就暗，照白天那样压看不出来：夜里压得更深，亮的那一圈也收紧（12-19 Q2）
     if (this.spotting && this.spotting.actor) {
       const s = this.spotting, a = s.actor;
@@ -537,7 +538,9 @@ const SET = {
     add('bg', 50, (ctx, now, L) => this.farRock(ctx, L));          // 远处小人藏进去的山石（在小人前面）
     // ---- 中景 ----
     add('mid', -20, (ctx, now, L) => this.ground(ctx, L));
+    add('mid', -1, (ctx, now, L) => this.clampMountains(ctx, L));   // 两山夹关：城墙两头接上山（整包任务 二-5）
     add('mid', 0, (ctx, now, L) => this.wall(ctx, L));
+    add('mid', 1, (ctx, now, L) => this.towerAndFlags(ctx, L, now));   // 城楼、两块匾、无字旗（整包任务 二-3、二-4）
     add('mid', 2, (ctx, now, L) => this.iceOnWall(ctx, L, now));
     add('mid', 4, (ctx, now, L) => this.merlons(ctx, L));          // 垛口在城头上的人后面，不挡人
     add('mid', 15, (ctx, now, L) => this.waterStation(ctx, L));
@@ -745,22 +748,20 @@ const SET = {
     const avoid = (x, y) => (x > 990 && x < 1360)                                  // 关下站人的地方
       || S.P.segs.some(s => Math.abs(x - (s.x0 + s.x1) / 2) < (s.x1 - s.x0) * 0.3)   // 泼水的墙面中间
       || (Math.abs(x - P.x) < R2 + 24 && y > top - 50);                            // 券门和券脸
-    // 四处砖：[中心 x, 中心 y, 横里多宽, 竖里多高]；离中心越远刻得越少（散开）
-    for (const [px, py, rx, ry] of [[874, 760, 64, 150], [1748, 806, 60, 84], [2084, 850, 66, 40], [2524, 730, 84, 136]]) {
-      for (let k = 0; C0 + (k + 1) * CH <= PT; k++) {
-        const by = C0 + k * CH, cy = by + CH / 2;
-        if (Math.abs(cy - py) > ry) continue;
-        let bx = px - rx * 1.4 - (k % 2 ? 0 : 22) - rnd() * 16;
-        while (bx < px + rx * 1.4) {
-          const bw = 44 + rnd() * 28, cx = bx + bw / 2, d = ((cx - px) / rx) ** 2 + ((cy - py) / ry) ** 2;
-          if (d < 1 && rnd() > d * d * 0.85 && !avoid(cx, cy) && bx > leftAt(by) + 6) {
-            const r = rnd();
-            if (r < 0.82) seg(cuts, bx + 5, by, bx + bw - 5, by);                   // 上面一道缝
-            if (r > 0.3) seg(cuts, bx + bw, by + 5, bx + bw, by + CH - 5);          // 右边一道缝（两道缝不碰头，留着皮子连着）
-            if (rnd() < 0.14) seg(lines, bx + 9, by + CH * 0.46, bx + bw * 0.58, by + CH * 0.62);   // 砖面一道细裂
-          }
-          bx += bw;
+    // 整齐的条砖（整包任务 二-2）：横缝一道道到底，竖缝错开半块；缝是墨线，只有零星几处刻透（透一点光）
+    for (let k = 0; C0 + (k + 1) * CH <= PT; k++) {
+      const by = C0 + k * CH;
+      const rowX0 = leftAt(by) + 8, rowX1 = X1 - 8;
+      const spans = by > top - 60 ? [[rowX0, P.x - R2 - 30], [P.x + R2 + 30, rowX1]] : [[rowX0, rowX1]];
+      for (const [sx0, sx1] of spans) {
+        if (sx1 <= sx0 + 20) continue;
+        seg(lines, sx0, by, sx1, by);
+        for (let jx = rowX0 + (k % 2 ? 46 : 92); jx < sx1 - 4; jx += 92) {
+          if (jx < sx0 + 4) continue;
+          seg(lines, jx, by, jx, by + CH);
+          if (rnd() < 0.10) seg(cuts, jx, by + 4, jx, by + CH - 4);
         }
+        for (let xx = sx0 + 30 + rnd() * 60; xx < sx1 - 30; xx += 150 + rnd() * 140) seg(cuts, xx, by, xx + 18 + rnd() * 16, by);
       }
     }
     // 压顶当中一道刻槽，断断续续；压顶下沿隔一阵刻一个小口（刀口）
@@ -888,45 +889,94 @@ const SET = {
       ctx.restore();
     });
   },
+  // ---- 两山夹关（整包任务 二-5）：左右两座山在中景接住城墙两头，样子和背景的山同色系（near 往 wallDark 调）
+  clampMountains(ctx, L) {
+    const G = Stage.GROUND, T = Stage.TOP;
+    ctx.fillStyle = Stage.mix('near', 'wallDark', 0.45, 0.96);
+    ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath();   // 左山：从关沟边升起来，接城墙左头（x 约 820）
+    ctx.moveTo(270, G); ctx.lineTo(370, T - 215); ctx.lineTo(520, T - 175); ctx.lineTo(690, T - 95); ctx.lineTo(826, T); ctx.lineTo(826, G); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath();   // 右山：接城墙右头
+    ctx.moveTo(2380, G); ctx.lineTo(2510, T - 110); ctx.lineTo(2630, T - 185); ctx.lineTo(2764, T - 225); ctx.lineTo(2764, G); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = Stage.rgba('glow', this.cutAlpha() * 0.45); ctx.lineWidth = 1.8;   // 山上几道皴
+    ctx.beginPath();
+    ctx.moveTo(440, T - 170); ctx.lineTo(500, T - 95);
+    ctx.moveTo(2560, T - 155); ctx.lineTo(2645, T - 85);
+    ctx.stroke();
+  },
+  // ---- 城楼、两块匾、无字旗（整包任务 二-3、二-4；匾字是今天关城的样子，清单里标演绎；旗不写字）
+  towerAndFlags(ctx, L, now) {
+    const S = Stage, T = S.TOP, gx = S.P.gate.x;
+    const wood = S.mix('wallDark', 'ink', 0.42, 0.95), dark = S.mix('wallDark', 'ink', 0.6, 0.97);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const plaque = (cx, cy, w, h, text, size) => {
+      ctx.fillStyle = '#2a1608'; ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+      ctx.strokeStyle = '#c9a04c'; ctx.lineWidth = 3; ctx.strokeRect(cx - w / 2 + 3, cy - h / 2 + 3, w - 6, h - 6);
+      U.text(ctx, text, cx, cy + 2, size, '#e9cf96', { bold: true });
+    };
+    // 券门上方的匾
+    plaque(gx, 498, 440, 60, '天下第一雄关', 36);
+    // 城楼：券门正上、城台在城头走道那一层；五根柱、两重檐歇山顶（今天的样子，借形制）
+    const bx = gx - 230, bw = 460;
+    ctx.fillStyle = dark; ctx.fillRect(bx, T - 118, bw, 118); ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.5; ctx.strokeRect(bx, T - 118, bw, 118);
+    ctx.fillStyle = wood;
+    for (let i = 0; i < 5; i++) ctx.fillRect(bx + 24 + i * ((bw - 48) / 4) - 7, T - 218, 14, 100);
+    ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.4;
+    for (let i = 0; i < 5; i++) ctx.strokeRect(bx + 24 + i * ((bw - 48) / 4) - 7, T - 218, 14, 100);
+    const roof = (cx, y, w, hgt) => {
+      ctx.fillStyle = dark;
+      ctx.beginPath();
+      ctx.moveTo(cx - w / 2, y - 10);
+      ctx.quadraticCurveTo(cx - w * 0.22, y - hgt, cx, y - hgt);
+      ctx.quadraticCurveTo(cx + w * 0.22, y - hgt, cx + w / 2, y - 10);
+      ctx.lineTo(cx + w / 2 - 24, y + 14); ctx.lineTo(cx - w / 2 + 24, y + 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - w / 2 + 34, y + 2); ctx.lineTo(cx + w / 2 - 34, y + 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - w * 0.2, y - hgt + 4); ctx.lineTo(cx + w * 0.2, y - hgt + 4); ctx.stroke();
+    };
+    roof(gx, T - 218, 560, 62);
+    ctx.fillStyle = dark; ctx.fillRect(gx - 150, T - 268, 300, 42); ctx.strokeRect(gx - 150, T - 268, 300, 42);
+    roof(gx, T - 268, 420, 56);
+    plaque(gx, T - 168, 270, 56, '居庸关', 40);
+    // 城墙上插旗：三面燕尾旗，不写字，随风轻轻摆
+    const flag = (fx, fy) => {
+      ctx.strokeStyle = wood; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(fx, T + 8); ctx.lineTo(fx, fy); ctx.stroke();
+      ctx.fillStyle = '#c9a04c'; ctx.beginPath(); ctx.arc(fx, fy - 4, 6, 0, Math.PI * 2); ctx.fill();
+      const sw = 4 * Math.sin(now * 1.7 + fx * 0.01);
+      ctx.fillStyle = 'rgba(122,36,20,0.92)';
+      ctx.beginPath();
+      ctx.moveTo(fx, fy + 6);
+      ctx.quadraticCurveTo(fx + 80, fy + 12 + sw, fx + 158, fy + 18 + sw);
+      ctx.lineTo(fx + 134, fy + 48 + sw * 0.6);
+      ctx.lineTo(fx + 158, fy + 78 + sw);
+      ctx.quadraticCurveTo(fx + 80, fy + 84, fx, fy + 82);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = L.ink; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = 'rgba(233,207,150,0.7)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(fx + 4, fy + 14); ctx.lineTo(fx + 128, fy + 24 + sw); ctx.stroke();
+    };
+    flag(1010, T - 238); flag(2050, T - 238); flag(2440, T - 238);
+    flag(gx, T - 330);
+    // 城楼前一道栏杆：城头上的人站在栏杆后（栏杆在人前面一点点，z 比人小，画在人后，这里只画台基沿）
+    ctx.strokeStyle = L.wallLine; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(bx - 10, T - 118); ctx.lineTo(bx + bw + 10, T - 118); ctx.stroke();
+  },
   // ---- 垛口（Q1 12-19 照《三层总方案》第五节第 3 条改）：宽 44~62、高 0.36~0.44H、间隔 28~44，各不相同；
   // 射孔三四个里刻一个，高低不一；隔一阵一个缺角、偶尔一个塌了半截的；不透明度 0.85，后面的山透一点。
   // 罗通站的那个（正对 Stage.P.front）高一点。画在城头上的人后面，不挡人。形状开始时算一次（存在 _brick 里）。
   merlonShapes() {
     const A = this.brick();
     if (A.merl) return A.merl;
-    const T = Stage.TOP, H = Stage.H, F = Stage.P.front.x, X1 = Stage.WORLD + 60;
-    let seed = 23; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const list = [{ x: F - 27, w: 54, h: 0.44 * H + 14, front: true }];            // 罗通那个，从它往两边排
-    for (let x = F + 27 + 28 + rnd() * 16; x < X1;) { const w = 44 + rnd() * 18; list.push({ x, w, h: (0.36 + rnd() * 0.08) * H }); x += w + 28 + rnd() * 16; }
-    for (let e = F - 27 - 28 - rnd() * 16; ;) { const w = 44 + rnd() * 18; if (e - w < 822) break; list.push({ x: e - w, w, h: (0.36 + rnd() * 0.08) * H }); e -= w + 28 + rnd() * 16; }
-    list.sort((a, b) => a.x - b.x);
+    const T = Stage.TOP, H = Stage.H, X1 = Stage.WORLD + 60;
+    // 等距、等高、等宽（整包任务 二-2）：宽 56、高 0.42H、间隔 30，每垛一个望孔
+    const w = 56, gap = 30, mh = 0.42 * H;
     const body = new Path2D(), holes = new Path2D(), cuts = new Path2D();
-    let nextHole = 1 + Math.floor(rnd() * 3);
-    list.forEach((m, i) => {
-      const x0 = m.x, x1 = m.x + m.w, b = T + 1;
-      let y0 = T - m.h;
-      const broken = !m.front && rnd() < 0.08, chip = !m.front && !broken && rnd() < 0.14;
-      if (broken) {                                                                // 塌了半截：顶上参差
-        y0 = T - m.h * 0.68;
-        body.moveTo(x0, b); body.lineTo(x0, y0 + 6); body.lineTo(x0 + m.w * 0.3, y0 - 4); body.lineTo(x0 + m.w * 0.55, y0 + 8);
-        body.lineTo(x0 + m.w * 0.8, y0 + 1); body.lineTo(x1, y0 + 10); body.lineTo(x1, b); body.closePath();
-      } else if (chip) {                                                           // 缺一个角
-        const cw = 6 + rnd() * 6, chh = 8 + rnd() * 6, left = rnd() < 0.5;
-        body.moveTo(x0, b);
-        if (left) { body.lineTo(x0, y0 + chh); body.lineTo(x0 + cw * 0.4, y0 + chh * 0.5); body.lineTo(x0 + cw, y0); body.lineTo(x1, y0); }
-        else { body.lineTo(x0, y0); body.lineTo(x1 - cw, y0); body.lineTo(x1 - cw * 0.4, y0 + chh * 0.5); body.lineTo(x1, y0 + chh); }
-        body.lineTo(x1, b); body.closePath();
-      } else body.rect(x0, y0, m.w, b - y0);
-      if (!broken && --nextHole <= 0) {                                            // 射孔：上头圆，刻透
-        nextHole = 3 + Math.floor(rnd() * 2);
-        const hw = 4 + rnd() * 1.6, hh = 14 + rnd() * 7, cx = (x0 + x1) / 2 + (rnd() - 0.5) * 6, cy = T - m.h * (0.42 + rnd() * 0.22);
-        holes.moveTo(cx - hw, cy + hh / 2); holes.lineTo(cx - hw, cy - hh / 2 + hw); holes.arc(cx, cy - hh / 2 + hw, hw, Math.PI, 0); holes.lineTo(cx + hw, cy + hh / 2); holes.closePath();
-      }
-      if (!broken && rnd() < 0.3) {                                                // 三个里大约一个，边里刻一道细槽（断开，不碰角）
-        cuts.moveTo(x0 + 6, y0 + 12); cuts.lineTo(x0 + 6, T - 12);
-        cuts.moveTo(x0 + 12, y0 + 6); cuts.lineTo(x1 - 12, y0 + 6);
-      }
-    });
+    for (let x = 836; x + w <= X1 - 20; x += w + gap) {
+      body.rect(x, T - mh, w, mh + 1);
+      const cx = x + w / 2, cy = T - mh * 0.52, hw2 = 5, hh = 13;
+      holes.moveTo(cx - hw2, cy + hh); holes.lineTo(cx - hw2, cy - hh + hw2); holes.arc(cx, cy - hh + hw2, hw2, Math.PI, 0); holes.lineTo(cx + hw2, cy + hh); holes.closePath();
+      cuts.moveTo(x + 4, T - 14); cuts.lineTo(x + w - 4, T - 14);   // 下沿一道收边槽
+    }
     return (A.merl = { body, holes, cuts });
   },
   merlons(ctx, L) {
@@ -988,17 +1038,46 @@ const SET = {
     const n = Stage.torches;
     if (n <= 0.01) return;
     const glow = this.glowSprite();
+    const wood = Stage.mix('wallDark', 'ink', 0.42, 0.95);
     this.TORCH_X.forEach((x, i) => {
       const k = U.clamp(n - i, 0, 1);
       if (k <= 0) return;
       const y = Stage.TOP - 150 - (i % 3) * 6, fl = 0.88 + 0.12 * Math.sin(now * 9 + i * 1.7);
-      ctx.strokeStyle = 'rgba(90,56,30,0.95)'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(x, Stage.TOP - 40); ctx.lineTo(x, y + 14); ctx.stroke();
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.7 * k * fl;
+      const sway = 3 * Math.sin(now * 2.1 + i * 1.3);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      // 支杆：立杆加两根斜撑（撑在垛口边上）
+      ctx.strokeStyle = wood; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(x, Stage.TOP - 30); ctx.lineTo(x, y + 26); ctx.stroke();
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(x, y + 44); ctx.lineTo(x - 26, Stage.TOP - 26); ctx.moveTo(x + 26, Stage.TOP - 26); ctx.lineTo(x, y + 44); ctx.stroke();
+      // 缠头：杆顶一截深色缠布，三道箍
+      ctx.fillStyle = Stage.mix('wallDark', 'ink', 0.55, 0.97);
+      ctx.fillRect(x - 8, y + 12, 16, 34);
+      ctx.strokeStyle = 'rgba(233,207,150,0.55)'; ctx.lineWidth = 2;
+      [20, 30, 40].forEach(dy => { ctx.beginPath(); ctx.moveTo(x - 8, y + dy); ctx.lineTo(x + 8, y + dy); ctx.stroke(); });
+      // 火：外焰、内焰、焰心，三层，尖略偏
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.65 * k * fl;
       ctx.drawImage(glow, x - 110, y - 110, 220, 220); ctx.restore();
       ctx.fillStyle = Stage.rgba('fire', k);
-      ctx.beginPath(); ctx.ellipse(x, y, 9, 18 * fl, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x - 13, y + 14); ctx.quadraticCurveTo(x - 16, y - 16, x + sway, y - 34 * fl); ctx.quadraticCurveTo(x + 16, y - 14, x + 13, y + 14); ctx.quadraticCurveTo(x, y + 22, x - 13, y + 14); ctx.fill();
+      ctx.fillStyle = Stage.mix('fire', 'glow', 0.55, k);
+      ctx.beginPath(); ctx.moveTo(x - 7, y + 13); ctx.quadraticCurveTo(x - 8, y - 6, x + sway * 0.6, y - 20 * fl); ctx.quadraticCurveTo(x + 8, y - 5, x + 7, y + 13); ctx.quadraticCurveTo(x, y + 18, x - 7, y + 13); ctx.fill();
+      ctx.fillStyle = Stage.mix('glow', 'lamp', 0.4, k * 0.9);
+      ctx.beginPath(); ctx.ellipse(x + sway * 0.3, y + 4, 3.5, 8 * fl, 0, 0, Math.PI * 2); ctx.fill();
     });
+  },
+  // ---- 戏台边框（整包任务 二-1）：四周留出边界，台口、边框都在，戏在中间演（照《皮影格斗》当时的戏台）
+  drawFrame(ctx) {
+    const W = Stage.W, HGT = Stage.HGT, b = 44;
+    ctx.save();
+    ctx.fillStyle = 'rgba(34,17,7,0.97)';
+    ctx.fillRect(0, 0, W, b); ctx.fillRect(0, HGT - b, W, b); ctx.fillRect(0, 0, b, HGT); ctx.fillRect(W - b, 0, b, HGT);
+    ctx.fillStyle = 'rgba(201,160,76,0.9)';
+    ctx.fillRect(b, b - 4, W - 2 * b, 4); ctx.fillRect(b, HGT - b, W - 2 * b, 4);
+    ctx.fillRect(b - 4, b, 4, HGT - 2 * b); ctx.fillRect(W - b, b, 4, HGT - 2 * b);
+    ctx.fillStyle = '#c9a04c';
+    [[10, 10], [W - 34, 10], [10, HGT - 34], [W - 34, HGT - 34]].forEach(([x, y]) => ctx.fillRect(x, y, 24, 24));
+    ctx.restore();
   },
   // 山石的样子（相对 Stage.P.hide 和地面，中景原大）：三块高低错开、有棱角，后面的浅、前面的深；最高 1.3H（挡得住骑马的人），最右到 x 520。
   // tone = 颜色在 near 和 wallDark 之间取几成；cut = 刻透的皴（几道短线，透 glow）。背景的山石（farRock）用同一个样子缩小
