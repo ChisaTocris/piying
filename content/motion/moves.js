@@ -1,75 +1,142 @@
 // =============================================================
-// 影人的动作：走、跑、马走，和一段段的动作（喊话、答话、汲水、泼水、冰上滑退、罗通亮相、转身）。
-// 姿势本身（每个关节摆多少度）在 poses.js；这里只管“怎么从一个姿势演到下一个、演多久”。
-// 归乙那边改顺；content/game/puppets.js 只按名字来调，不用改它。
-// -------------------------------------------------------------
-// 一段动作：
-//   keys  = [[第几秒, '姿势名'], ...]，两个姿势之间慢-快-慢地过渡。'base' = 影人平时摆的那个姿势（a.hold 定的）。
-//   loop  = true：演完从头再来（汲水是按住 F 一直拽）；不写就演一遍，完了回到平时的姿势。
-//   at    = { 名字: 第几秒 }：到点通知做这段戏的人（a.act(名字, { on: { release() {} } })），比如泼水“水出手”那一下。
-//   move  = [[第几秒, 往前挪多远], ...]：这段动作自己带着影人挪（负数 = 往后退），单位同影人（影人约 300 高）。
-//   prop  = [[第几秒, 度数], ...]：手里那件东西歪多少（不写就照姿势里的 prop）。
-//   shake = [从第几秒, 到第几秒]：这段时间里轻轻一颤（亮相“定”之前那一下）。
-// 走（walk 这几个）：stride = 一个整步（两只脚各迈一步）走多远；speed = 每秒走多远；legs(ph, k) 给出这一刻腿、胳膊、身子的角度。
+// 影人的动作：每个逻辑帧 Stage 的 Actor 调一次 Motion.step(actor, dt)，这里按 actor.act 摆姿势。
+// 写法照《皮影格斗》engine/fighter.js 的 animate()：Puppet.to(影人, 姿势名, 速度, 加在姿势上的角度)。
+//   速度 = 每帧往目标靠多少（0~1，越大越快）；Puppet.update 由 Actor 自己调，这里不调。
+//   走路照《皮影格斗》：按走了多远算出一个相位，腿和胳膊在站姿上按 sin、cos 摆（脚落地不打滑：相位跟着真走的距离走）。
+//   一段动作照《皮影格斗》招式的 segs：[{ t: 这一段多少秒, pose: 姿势名, speed: 速度 }, ...]，'base' = 平时的姿势。
+// 姿势本身在 poses.js。这个文件夹归乙那边改，content/game/puppets.js 不用跟着改。
+// actor.act（《接口.md》第 4 节）：stand 站 walk 走 turn 转身 shout 抬手喊话 answer 答话 carry 提桶走 draw 汲水
+//   pour 泼水 ride 骑马立住 rideWalk 骑马走 spearWalk 持矛走 slip 冰上站不住 stride 罗通走到垛口 pose 罗通亮相；
+//   另外 shrink 往后缩半步、charge 端矛冲。走着的时候（actor.moving）腿自动走起来，不管 act 是什么。
 // =============================================================
 (function () {
   const M = window.Motion = window.Motion || { poses: {}, moves: {} };
-  const S = Math.sin, C = Math.cos, P = Math.max;
 
-  // 走路的一步：ph 是走到一个整步的哪儿（弧度）。amp 腿摆多大、knee 抬脚时膝盖弯多少、arm 胳膊摆多大、lean 身子前倾
-  function gait(amp, knee, arm, lean) {
-    return function (ph) {
-      const f = ph, b = ph + Math.PI;
-      const leg = p => [4 + amp * S(p), -4 - knee * P(0, C(p))];
-      const [tF, kF] = leg(f), [tB, kB] = leg(b);
-      return {
-        body: lean, legF1: tF, legF2: kF, legB1: tB, legB2: kB,
-        footF: P(-4, 6 * S(f)), footB: P(-4, 6 * S(b)),
-        armF1: -arm * S(f), armB1: arm * S(f),      // 胳膊和同一侧的腿反着摆（加在平时的姿势上）
-      };
-    };
-  }
+  // 走路的样子：amp 腿摆几度、knee 抬脚时膝盖弯几度、arm 胳膊摆几度、lean 身子前倾几度。
+  // stride = 一个整步（两只脚各迈一步）走多远：照腿长和摆幅算的，改了 amp 这个也要跟着改（4 × 112 × sin(amp)），脚才不打滑
+  const gait = (amp, knee, arm, lean) => ({ amp, knee, arm, lean, stride: 4 * 112 * Math.sin(amp * Math.PI / 180) });
+  M.moves.walk     = gait(22, 30, 12, 2);     // 守卒、老军、军士、步兵
+  M.moves.run      = gait(32, 55, 26, 10);    // 跑（走得快时自动换成跑）
+  M.moves.carry    = gait(15, 20, 0, -3);     // 提桶走：步子小而沉
+  M.moves.spear    = gait(20, 28, 3, 4);      // 持矛走
+  M.moves.charge   = gait(32, 50, 0, 14);     // 端矛冲：身子前倾
+  M.moves.robe     = gait(16, 20, 6, 3);      // 长衣的人：步子小
+  M.moves.official = gait(13, 16, 4, 2);      // 罗通：慢、稳，步子不大
+  M.moves.runSpeed = 280;                     // 每秒走多少像素以上算跑
 
-  M.moves.walk   = { stride: 230, speed: 190, legs: gait(22, 34, 14, 3) };      // 守卒、老军、军士、步兵
-  M.moves.run    = { stride: 330, speed: 380, legs: gait(36, 62, 30, 12) };     // 跑：提桶跑、跑去报罗通
-  M.moves.robeWalk = { stride: 200, speed: 150, legs: gait(18, 24, 8, 4) };     // 长衣的人：步子小
-  M.moves.officialWalk = { stride: 210, speed: 125, legs: gait(17, 20, 5, 2) };  // 罗通：方步，慢，袖子轻轻晃
-  // 拿着东西走时胳膊不摆（只摆这么一点）
-  M.moves.armsFixed = { carry: 0.15, banner: 0.1, placard: 0.1, spear: 0.2, charge: 0.1, torch: 0.15, ride: 0 };
-
-  // 马走：四条腿一条接一条（后近、前近、后远、前远各差四分之一步）；body 前身、rear 后身、head 马头（正数低头）
-  M.moves.horseWalk = {
-    stride: 300, speed: 170,
-    legs(ph) {
-      const q = Math.PI / 2;
-      const leg = p => [16 * S(p), -34 * P(0, C(p))];
-      const [hF1, hF2] = leg(ph), [fF1, fF2] = leg(ph + q), [hB1, hB2] = leg(ph + 2 * q), [fB1, fB2] = leg(ph + 3 * q);
-      return { fF1, fF2, fB1, fB2, hF1, hF2, hB1, hB2, front: 1.5 * S(2 * ph), rear: -1.5 * S(2 * ph + 0.5), head: 5 * S(2 * ph + 1) };
-    },
-  };
-  // 马站着（立马不动）：t 秒。头轻轻点、腿基本不动
-  M.moves.horseStand = {
-    legs(t) { return { fF1: 2, fB1: -3, hF1: -2, hB1: 3, fF2: 0, fB2: 0, hF2: 0, hB2: 0, front: 0, rear: 0, head: 3 * S(t * 1.3) }; },
-  };
+  // 拿着东西时那只手不跟着摆（摆幅乘这个数）
+  const ARM = { idle: 1, carry: 0.1, banner: 0.1, placard: 0.1, spear: 0.25, charge: 0, torch: 0.15, ride: 0 };
+  // 拿着哪样景片，平时摆哪个姿势（景片由 content/game/puppets.js 告诉影人：actor._carry）
+  const HOLD = { tong: 'carry', longqi: 'banner', jiapai: 'placard', changmao: 'spear', huoba: 'torch' };
 
   // ---- 一段段的动作 ----
-  M.moves.shout  = { keys: [[0, 'base'], [0.22, 'shout'], [1.4, 'shout'], [1.7, 'base']] };            // 抬手喊话（“来者何人？”）
-  M.moves.answer = { keys: [[0, 'base'], [0.25, 'answer'], [1.5, 'answer'], [1.8, 'base']] };          // 答话、回禀：拱手
-  M.moves.draw   = { loop: true, keys: [[0, 'draw1'], [0.35, 'draw2'], [0.7, 'draw1']] };            // 汲水：按住一直拽
-  M.moves.splash = {                                                                                  // 泼水
-    keys: [[0, 'base'], [0.28, 'splash1'], [0.46, 'splash2'], [0.95, 'splash2'], [1.3, 'base']],
-    prop: [[0, 0], [0.28, -26], [0.46, 100], [0.95, 112], [1.3, 0]],
-    at: { release: 0.44 },
+  M.moves.shout  = { segs: [{ t: 0.16, pose: 'shout1', speed: 0.3 }, { t: 1.2, pose: 'shout', speed: 0.16 }, { t: 0.6, pose: 'base', speed: 0.1 }] };   // 手先抬，身子跟上，喊完手落稳
+  M.moves.answer = { segs: [{ t: 0.3, pose: 'answer', speed: 0.18 }, { t: 1.4, pose: 'answer', speed: 0.2 }, { t: 0.6, pose: 'base', speed: 0.1 }] };
+  M.moves.shrink = { segs: [{ t: 0.25, pose: 'shrink', speed: 0.22 }, { t: 1.2, pose: 'shrink', speed: 0.12 }, { t: 0.6, pose: 'base', speed: 0.08 }] };  // 迟疑，往后缩半步
+  M.moves.turn   = { segs: [{ t: 0.12, pose: 'turn', speed: 0.4 }, { t: 0.3, pose: 'base', speed: 0.2 }] };
+  M.moves.draw   = { loop: true, segs: [{ t: 0.45, pose: 'draw1', speed: 0.14 }, { t: 0.6, pose: 'draw2', speed: 0.07 }] };   // 汲水：慢慢拽上来，看得出桶沉
+  M.moves.pour   = { segs: [{ t: 0.26, pose: 'pour1', speed: 0.18 }, { t: 0.22, pose: 'pour2', speed: 0.45 }, { t: 0.4, pose: 'pour2', speed: 0.2 }, { t: 0.5, pose: 'base', speed: 0.1 }] };   // 先往后收，再一下泼出去
+  M.moves.slip   = { segs: [{ t: 0.14, pose: 'slip1', speed: 0.5 }, { t: 0.4, pose: 'slip2', speed: 0.22 }, { t: 0.3, pose: 'slip1', speed: 0.3 }, { t: 0.5, pose: 'slip2', speed: 0.18 }, { t: 0.5, pose: 'base', speed: 0.12 }] };   // 脚下一滑，矛撑一下
+  // 罗通亮相：0.3 秒一迈，0.35 秒到“定”的姿势，然后一直定着（《接口.md》：Stage.spot 定住时 Actor 不再调这里，姿势会照最后的目标走完）
+  M.moves.pose   = { segs: [{ t: 0.3, pose: 'pose1', speed: 0.2 }, { t: 99, pose: 'pose2', speed: 0.1 }] };
+
+  // 这一刻在一段动作的哪一段
+  function segAt(clip, T) {
+    const segs = clip.segs;
+    let total = 0;
+    for (const s of segs) total += s.t;
+    if (clip.loop && total > 0) T = T % total;
+    for (const s of segs) { if (T < s.t) return s; T -= s.t; }
+    return null;                                                   // 演完了
+  }
+  function has(poses, n) { return !!(poses && poses[n]); }
+
+  M.step = function (a, dt) {
+    const P = a.inst;
+    if (!P || !P.def || P.def.prop) return;
+    const d = P.def, poses = d.poses, fam = d.family || 'man';
+    const st = a._mo || (a._mo = { t: 0, prop: 0, y: a.y, step: a.step || 0, speed: 0 });
+    st.t += dt;
+    const k = (a.scale || 1) * (d.size.scale || 1), T = a.actT || 0, act = a.act || 'stand';
+    // 这一帧走得多快（像素/秒）：看 Actor 记的 step 涨了多少
+    const v = dt > 0 ? Math.max(0, (a.step || 0) - st.step) / dt : 0;
+    st.step = a.step || 0;
+    st.speed += (v - st.speed) * 0.2;
+    const climbing = !a.moving && a.y < st.y - 0.01;               // 往上挪（步兵爬墙）
+    st.y = a.y;
+
+    // 平时的姿势：手里拿着什么就摆什么
+    const carry = a.carry || (a._carryAt && performance.now() - a._carryAt < 400 ? a._carry : null);
+    if (act === 'spearWalk' || act === 'charge') a._spear = true;  // 持过矛就一直拿着（步兵：夜里）
+    let base = 'idle';
+    if (fam === 'rider') base = 'ride';
+    else if (act === 'carry') base = 'carry';
+    else if (act === 'charge') base = 'charge';
+    else if (carry && HOLD[carry] && has(poses, HOLD[carry])) base = HOLD[carry];
+    else if (a._spear && has(poses, 'spear')) base = 'spear';
+
+    const clip = M.moves[act] && M.moves[act].segs ? M.moves[act] : null;
+    const seg = clip ? segAt(clip, T) : null;
+    let pose = base, speed = 0.15, add = null;
+
+    if (seg) {                                                     // 一段动作正在演
+      pose = seg.pose === 'base' ? base : (has(poses, seg.pose) ? seg.pose : base);
+      speed = seg.speed || 0.2;
+    }
+    if (a.moving && fam !== 'rider' && (!seg || act === 'pose' || act === 'turn')) {
+      // 走：相位跟着真走的距离走，所以脚落地不打滑
+      let g = fam === 'robe' ? M.moves.robe : fam === 'official' ? M.moves.official
+        : act === 'carry' ? M.moves.carry : act === 'charge' ? M.moves.charge : (base === 'spear' ? M.moves.spear : M.moves.walk);
+      if (fam === 'man' && act !== 'carry' && base !== 'spear' && st.speed > M.moves.runSpeed) g = M.moves.run;
+      const ph = (a.step || 0) / (g.stride * k) * Math.PI * 2, s = Math.sin(ph), c = Math.cos(ph);
+      const arm = g.arm * (ARM[base] === undefined ? 1 : ARM[base]);
+      add = {
+        legF1: g.amp * s, legB1: -g.amp * s,
+        legF2: -g.knee * Math.max(0, c), legB2: -g.knee * Math.max(0, -c),
+        footF: 4 * s, footB: -4 * s,
+        armF1: -arm * s, armB1: arm * s, body: g.lean,
+      };
+      if (!seg) { pose = base; speed = 0.35; }
+    } else if (climbing && fam === 'man' && has(poses, 'climb')) {
+      const s = Math.sin(st.t * 7);
+      pose = 'climb'; speed = 0.25; add = { armF1: 12 * s, armB1: -12 * s, legF1: 10 * s, legB1: -10 * s };
+    } else if (!seg) {
+      // 站：不是死的，有很轻的晃动（照《皮影格斗》的 idle）
+      const s = Math.sin(st.t * 2.4);
+      add = { body: 1.2 * s, armF1: 1.6 * Math.sin(st.t * 2.4 + 0.8), head: 0.8 * Math.sin(st.t * 2.4 + 1.6) };
+      speed = 0.15;
+    }
+    if (fam === 'rider') {                                         // 骑在马上：跟着马一颠一颠
+      const h = st.horseSpeed || 0;
+      add = Object.assign(add || {}, { body: (add && add.body || 0) + (h > 1 ? 1.2 * Math.sin(st.t * 9) : 0) });
+    }
+    Puppet.to(P, pose, speed, add);
+    // 手里的东西歪多少：照姿势里的 prop，慢慢靠过去
+    const want = (Puppet.pose(d, pose).prop) || 0;
+    st.prop += (want - st.prop) * Math.min(1, speed * 1.5);
+    a._propAngle = st.prop;
+
+    if (fam === 'rider') stepHorse(a, st, dt, k);
   };
-  M.moves.slip = {                                                                                    // 冰上站不住，往后退
-    keys: [[0, 'base'], [0.18, 'slip1'], [0.55, 'slip2'], [0.9, 'slip1'], [1.3, 'slip2'], [1.7, 'base']],
-    move: [[0, 0], [0.18, 12], [0.6, -60], [1.3, -150], [1.7, -170]],
-  };
-  M.moves.liangxiang = {                                                                              // 罗通亮相：定住 2.5 秒
-    keys: [[0, 'base'], [0.35, 'liang1'], [0.65, 'liang2'], [3.15, 'liang2'], [3.55, 'base']],
-    move: [[0, 0], [0.35, 26], [0.65, 34]],
-    shake: [0.62, 0.95],
-    at: { pose: 0.65, done: 3.15 },
-  };
-  M.moves.turn = { dur: 0.32 };     // 转身：皮影是把影人翻个面，翻到一半时影子最窄
+
+  // ---- 马：立住时马头轻轻点；走起来四条腿一条接一条（后近、前近、后远、前远各差四分之一步）----
+  // 角度：前身 front、后身 rear、马头 head 正数 = 往下低；腿正数 = 往前摆。骨架在 content/game/puppets.js 的马那一节
+  M.moves.horseWalk = { amp: 16, knee: 34, stride: 300 };
+  function stepHorse(a, st, dt, k) {
+    const h = st.horse || (st.horse = {});
+    const v = st.speed;
+    st.horseSpeed = v;
+    let want;
+    if (a.moving || v > 5) {
+      const g = M.moves.horseWalk, ph = (a.step || 0) / (g.stride * k) * Math.PI * 2, q = Math.PI / 2;
+      const leg = p => [g.amp * Math.sin(p), -g.knee * Math.max(0, Math.cos(p))];
+      const [hF1, hF2] = leg(ph), [fF1, fF2] = leg(ph + q), [hB1, hB2] = leg(ph + 2 * q), [fB1, fB2] = leg(ph + 3 * q);
+      want = { fF1, fF2, fB1, fB2, hF1, hF2, hB1, hB2, front: 1.5 * Math.sin(2 * ph), rear: -1.5 * Math.sin(2 * ph + 0.5), head: 5 * Math.sin(2 * ph + 1) };
+    } else {
+      const t = st.t;
+      want = { fF1: 2, fB1: -3, hF1: -2, hB1: 3, fF2: 0, fB2: 0, hF2: 0, hB2: 0, front: 0, rear: 0.6 * Math.sin(t * 0.9), head: 3 * Math.sin(t * 1.3) + 2 * Math.max(0, Math.sin(t * 0.35)) };
+    }
+    const s = a.moving ? 0.35 : 0.12;
+    for (const j in want) h[j] = (h[j] === undefined ? want[j] : h[j] + (want[j] - h[j]) * s);
+  }
 })();
