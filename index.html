@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>明影史剧 · 居庸七日</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0705; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- 直接双击打开就能玩：不用模块写法，按下面的顺序一个个引入（顺序和《接口.md》开头一样，只有 P1 改这里）。
+     每个地址后面的 ?v=数字 是版本号：上线前把所有 v= 换成同一个新数，大家普通刷新就能拿到新文件。 -->
+
+<!-- 1. 共用的数值和按键 -->
+<script src="config.js?v=1"></script>
+
+<!-- 2. 引擎（从《皮影格斗》复制来再改的） -->
+<script src="engine/util.js?v=1"></script>
+<script src="engine/input.js?v=1"></script>
+<script src="engine/sound.js?v=1"></script>
+<script src="engine/sfx.js?v=1"></script>
+<script src="engine/puppet.js?v=1"></script>
+<script src="engine/ui.js?v=1"></script>
+
+<!-- 3. 影人（P2）：样子，和姿势、动作 -->
+<script src="content/game/puppets.js?v=1"></script>
+<script src="content/motion/poses.js?v=1"></script>
+<script src="content/motion/moves.js?v=1"></script>
+
+<!-- 4. 舞台（三层、镜头、灯和色卡、一堂景、Actor） -->
+<script src="content/game/stage.js?v=1"></script>
+
+<!-- 5. 两段戏（P3）：第一日 · 叩关，当夜 · 大军压境 -->
+<script src="content/game/day1.js?v=1"></script>
+<script src="content/game/night.js?v=1"></script>
+
+<!-- 6. 字，和整局流程（开头、第七日、结尾页、幕和幕之间） -->
+<script src="content/text.js?v=1"></script>
+<script src="content/game/flow.js?v=1"></script>
+
+<!-- 7. 自测、启动 -->
+<script src="engine/autotest.js?v=1"></script>
+<script src="engine/main.js?v=1"></script>
+</body>
+</html>
