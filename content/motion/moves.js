@@ -51,6 +51,37 @@
   }
   function has(poses, n) { return !!(poses && poses[n]); }
 
+  // ---- 关节的连接感（照真皮影）：每块皮片是钉在上一个关节上的，被签子甩着走，
+  // 近端（身子、上臂、大腿）先到，远端（小臂、小腿、手、脚、头）滞后半拍、冲过头再回摆——
+  // 那一点回摆就是钉子眼的松动。原来 Puppet.to 是所有关节同速指数靠近，像平滑动画、不像皮片。
+  // 做法：每个关节一个弹簧， stiffness 由这段动作的 speed 折算（speed 越大整段越利索），
+  // 系数 [快慢倍率, 阻尼]：近端 >1 不回摆，远端 <1 欠阻尼回摆。走路时 speed=0.5，弹簧很硬，脚不拖后腿。
+  const SPRING = {
+    body: [1.25, 0.95], head: [0.72, 0.55],
+    armF1: [1.2, 0.9], armB1: [1.2, 0.9], armF2: [0.78, 0.44], armB2: [0.78, 0.44], handF: [0.65, 0.38], handB: [0.65, 0.38],
+    legF1: [1.2, 0.9], legB1: [1.2, 0.9], legF2: [0.8, 0.46], legB2: [0.8, 0.46], footF: [0.65, 0.5], footB: [0.65, 0.5],
+    weapon: [0.7, 0.5],
+  };
+  function applyPose(P, pose, speed, add, dt, st) {
+    const base = Puppet.pose(P.def, pose);
+    const s = Math.max(0.03, Math.min(0.9, speed || 0.2));
+    const om0 = Math.max(5, Math.min(36, -60 * Math.log(1 - s)));   // speed（每帧靠近几成）→ 角速度
+    const d = Math.max(0, Math.min(dt || 0, 1 / 30));
+    st.j = st.j || {};
+    for (const j in base) {
+      if (j === 'prop') continue;
+      const want = base[j] + ((add && add[j]) || 0);
+      let J = st.j[j];
+      if (!J || Math.abs((P.cur[j] || 0) - J.x) > 3) J = st.j[j] = { x: P.cur[j] !== undefined ? P.cur[j] : want, v: 0 };   // 别人 snap 过（新建等）：跟着现状起步
+      const pr = SPRING[j] || [1, 0.8];
+      const om = Math.max(4, Math.min(40, om0 * pr[0]));
+      J.v += (om * om * (want - J.x) - 2 * pr[1] * om * J.v) * d;
+      J.x += J.v * d;
+      P.target[j] = J.x;
+    }
+    P.speed = 1;   // 弹簧已经算好了每个关节这一帧在哪，Puppet.update 直接落到那儿
+  }
+
   M.step = function (a, dt) {
     const P = a.inst;
     if (!P || !P.def || P.def.prop) return;
@@ -132,7 +163,12 @@
       const h = st.horseSpeed || 0;
       add = Object.assign(add || {}, { body: (add && add.body || 0) + (h > 1 ? 1.2 * Math.sin((a.step || 0) / (300 * k) * Math.PI * 4) : 0) });
     }
-    Puppet.to(P, pose, speed, add);
+    applyPose(P, pose, speed, add, dt, st);
+    // 签子（牵着影人的杆）：两根在手上、从下方伸上去（身上那根甲方定了不画，config.js 的 bodyRod）。
+    // 手在动时签子显出来跟着手走，不动手时淡下去半分——杆子全程都在，只按动静分深浅。
+    const rodWant = (a.moving || seg) ? 1 : 0.55;
+    st.rod = st.rod === undefined ? rodWant : st.rod + (rodWant - st.rod) * Math.min(1, dt * 6);
+    a.rodShow = st.rod;
     // 手里的东西歪多少：照姿势里的 prop，慢慢靠过去
     const want = ((Puppet.pose(d, pose).prop) || 0) + (st.bucketSwing || 0);
     st.prop += (want - st.prop) * Math.min(1, speed * 1.5);

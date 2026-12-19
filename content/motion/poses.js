@@ -29,7 +29,7 @@
     draw2:   { body: 1, head: -6, armF1: 104, armF2: 38, armB1: 30, armB2: 52, legF1: 20, legF2: -18, legB1: -12, legB2: -12, prop: 0 },
     // 泼水：先把桶往后下方收（pour1）→ 一下往前上方泼出去（pour2）
     pour1:   { body: -10, head: -4, armF1: -44, armF2: 8, armB1: -32, armB2: 16, legF1: 24, legF2: -12, legB1: -18, legB2: -8, prop: -26 },
-    pour2:   { body: 22, head: 12, armF1: 96, armF2: 10, armB1: 84, armB2: 16, legF1: 34, legF2: -26, legB1: -26, legB2: -4, prop: 120 },
+    pour2:   { body: 26, head: 16, armF1: 80, armF2: 14, armB1: 72, armB2: 18, legF1: 34, legF2: -26, legB1: -26, legB2: -4, prop: 135 },   // 手臂别举到脸前：往前下方泼，桶在垛口外翻透
     // 举龙旂：前手在胸前攥着旂杆，杆子竖直；后手在下面扶着
     banner:  { body: -2, armF1: 24, armF2: 74, armB1: 20, armB2: 52, prop: 0 },
     // 举驾牌：举得高一点
