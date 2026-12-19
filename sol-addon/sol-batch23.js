@@ -90,19 +90,13 @@ const SolNight = (() => {
       return;
     }
     if (Flow.busy() || s.target >= 1) return;
-    const helper = this.solHelpCount === 0
-      ? this.helpers.find(h => h.seg === i && !h.helped && Math.abs(me.x - h.a.x) < 108)
-      : null;
+    const helper = this.helpers.find(h => h.seg === i && !h.helped && Math.abs(me.x - h.a.x) < 108);
     if (!this.bucket && helper && !this.filling) {
       Flow.prompt(helper.a, '帮忙倒');
       if (Keys.hit('act')) {
         helper.helped = true; this.solHelpCount++;
-        helper.a.act = 'pour'; helper.a.face(-1); helper.tong.water = 0;
-        me.face(-1); me.act = 'pour'; me.drive = 0; this.pouring = 0.9; Flow.control = false;
-        this.splash.push({x:helper.a.x - 42, t:0});
-        s.target = Math.min(1, s.target + 1 / NIGHT.buckets + 0.001);
-        Sfx.play('splash', 0.75);
-        this.later(1.4, () => { helper.a.act = 'stand'; });
+        me.face(1); me.act = 'draw'; me.drive = 0; this.pouring = 0.9; Flow.control = false;
+        this.helperPour(helper, 1 / NIGHT.buckets + 0.001, 0.75);
       }
       return;
     }
@@ -130,16 +124,34 @@ const SolNight = (() => {
   scene.helpersStep = function(dt) {
     if (!this.playing) return;
     for (const h of this.helpers) {
-      if (h.seg !== this.solSegment || h.helped || h.a.act === 'pour') continue;
+      if (h.seg !== this.solSegment || h.a.act === 'pour' || this.segs[h.seg].target >= 1) continue;
       h.cool -= dt;
       if (h.cool > 0) continue;
-      h.cool = 9; h.a.face(-1); h.a.act = 'pour'; h.tong.water = 0;
-      this.splash.push({x:h.a.x - 45, t:0});
-      const s = this.segs[h.seg];
-      if (s.target < 2 / NIGHT.buckets) s.target = Math.min(2 / NIGHT.buckets, s.target + 0.08);
-      Sfx.play('splash', 0.35);
-      this.later(1.5, () => { h.a.act = 'stand'; if (!h.helped) h.tong.water = 1; });
+      h.cool = 9;
+      h.ownPours = (h.ownPours || 0) + 1;
+      const available = Math.max(0, 2 / NIGHT.buckets - this.segs[h.seg].target);
+      this.helperPour(h, Math.min(0.08, available), 0.48);
     }
+  };
+  scene.helperPour = function(helper, amount, volume) {
+    if (helper.a.act === 'pour') helper.a.actT = 0;
+    helper.a.face(-1);
+    helper.a.act = 'pour';
+    helper.tong.water = 1;
+    const serial = helper.pourSerial = (helper.pourSerial || 0) + 1;
+    this.later(0.36, () => {
+      if (helper.pourSerial !== serial) return;
+      helper.tong.water = 0;
+      const s = this.segs[helper.seg];
+      const mouth = Puppets.mouth(helper.tong);
+      this.splash.push({x:U.clamp(mouth?.x ?? helper.a.x, s.x0+24,s.x1-24), t:0});
+      s.target = Math.min(1, s.target + amount);
+      Sfx.play('splash', volume);
+    });
+    this.later(1.5, () => {
+      if (helper.pourSerial !== serial) return;
+      helper.a.act = 'stand'; helper.tong.water = 1;
+    });
   };
 
   const update = scene.update;
@@ -168,12 +180,13 @@ const SolNight = (() => {
       return autoplay.call(this);
     }
     const i = this.solSegment, s = this.segs[i], me = Flow.player;
-    const helper = this.solHelpCount === 0 ? this.helpers.find(h => h.seg === i && !h.helped) : null;
+    const helper = this.helpers.find(h => h.seg === i && !h.helped);
     const x = this.bucket ? aimAt(s) : helper ? helper.a.x - 68 : stations[i];
     const active = this.pouring <= 0 && s.target < 1;
     const delta = x - me.x;
     const walk = active && Math.abs(delta) > 28 && !this.filling;
     let action = active && !walk;
+    if (helper && !this.bucket && !helper.ownPours) action = false;
     const enemy = this.enemy;
     if (action && this.bucket && this.segs[i].target >= 2 / NIGHT.buckets
         && (!enemy || enemy.seg !== i || !(enemy.solLadder >= 1) || enemy.climb < 0.075)) action = false;

@@ -330,11 +330,31 @@
     return { book: passage.book, pairs: original.map((text, i) => ({ text, plain: translation[i] || '' })) };
   });
 
-  const originalSpacing = 56;
-  const pairSpacing = 116;
-  const passageGap = 46;
-  const totalWidth = passages.reduce((sum, passage) => sum + passage.pairs.length * pairSpacing, 0) + (passages.length - 1) * passageGap;
   const verticalMarks = { '，': '︐', '。': '︒', '、': '︑', '…': '︙', '：': '︓', '；': '︔' };
+  const endingTop = 153, endingLeading = 40, endingRows = 18;
+  const columns = [];
+  let columnX = 0;
+  for (const [passageIndex, passage] of passages.entries()) {
+    if (passageIndex) columnX += 35;
+    for (const [pairIndex, pair] of passage.pairs.entries()) {
+      if (pairIndex) columnX += 15;
+      for (const [source, text] of [[true, pair.text], [false, pair.plain]]) {
+        const chars = Array.from(text);
+        let first = true;
+        while (chars.length) {
+          let count = Math.min(chars.length, endingRows);
+          while (count > 1 && verticalMarks[chars[count]]) count--;
+          columns.push({
+            x: columnX, text: chars.splice(0, count), source, passageIndex,
+            title: source && first && pairIndex === 0 ? passage.book : null,
+          });
+          columnX += 50;
+          first = false;
+        }
+        if (source) columnX += 7;
+      }
+    }
+  }
 
   function endingColumn(ctx, text, x, top, size, color, leading) {
     Array.from(text).forEach((ch, i) => {
@@ -355,25 +375,24 @@
     U.text(ctx, TEXT.moments[Math.floor(t / 4) % TEXT.moments.length], 960, 540, 120, '#e8d3a0', { bold: true });
     ctx.restore();
 
-    let right = 960 + (totalWidth - pairSpacing + originalSpacing) / 2;
-    passages.forEach((passage, i) => {
-      const alpha = U.ease((t - 1 - i * 2.4) / 1.2);
+    const firstCenter = frame.right - 22, lastCenter = frame.left + 22;
+    const scaleX = (firstCenter - lastCenter) / columns.at(-1).x;
+    columns.forEach((column, i) => {
+      const alpha = U.ease((t - 1 - column.passageIndex * 2.4) / 1.2);
+      const x = firstCenter - column.x * scaleX;
       ctx.save();
       ctx.globalAlpha = alpha;
-      const titleEnd = passage.book.indexOf('》') + 1;
-      const titleX = right - originalSpacing / 2;
-      U.text(ctx, passage.book.slice(0, titleEnd), titleX, 96, 18, '#e6755b', { bold: true });
-      const date = passage.book.slice(titleEnd);
-      if (date) U.text(ctx, date, titleX, 121, 16, '#e6755b');
-      for (const pair of passage.pairs) {
-        const count = Math.max(Array.from(pair.text).length, Array.from(pair.plain).length);
-        const leading = Math.min(34, 690 / Math.max(1, count - 1));
-        endingColumn(ctx, pair.text, right, 160, Math.min(30, leading * 0.87), '#e8c98a', leading);
-        endingColumn(ctx, pair.plain, right - originalSpacing, 160, Math.min(26, leading * 0.8), '#f1ebe0', leading);
-        right -= pairSpacing;
+      if (column.title) {
+        const titleEnd = column.title.indexOf('》') + 1;
+        const align = i === 0 ? 'right' : 'center';
+        const titleX = i === 0 ? frame.right - 2 : x;
+        U.text(ctx, column.title.slice(0, titleEnd), titleX, 83, 23, '#e6755b', { bold:true, align });
+        const date = column.title.slice(titleEnd);
+        if (date) U.text(ctx, date, titleX, 112, 20, '#e6755b', { align });
       }
+      endingColumn(ctx, column.text, x, endingTop, column.source ? 38 : 36,
+        column.source ? '#e8c98a' : '#f1ebe0', endingLeading);
       ctx.restore();
-      right -= passageGap;
     });
 
     if (this.ready()) {
