@@ -117,9 +117,12 @@ const Pen = {
   INK: [32, 16, 10, 0.95],          // 深色描边
   HOLE: [255, 246, 222, 0.8],       // 镂空透光的浅色
   rgba(c) {
+    const hole = c === this.HOLE;
     if (this.swap) c = this.swap.get(c) || c;
     const d = this.back ? 0.68 : 1;
-    return 'rgba(' + Math.round(c[0] * d) + ',' + Math.round(c[1] * d) + ',' + Math.round(c[2] * d) + ',' + (c[3] === undefined ? 1 : c[3]) + ')';
+    // 甲 12-19 22:22：“透视装”——衣服底下的身子、后面的匾都透出来。部件一律画成不透明，只有镂空透光的浅色照旧半透（Claude 23:15）
+    const a = c[3] === undefined ? 1 : c[3];
+    return 'rgba(' + Math.round(c[0] * d) + ',' + Math.round(c[1] * d) + ',' + Math.round(c[2] * d) + ',' + (hole ? a : Math.max(a, 0.97)) + ')';
   },
   // 闭合的形状：填色 + 深色描边。opt.sharp = 不圆滑，opt.line = 描边粗细（0 = 不描边）
   shape(pts, fill, opt) {
@@ -541,7 +544,8 @@ const Puppet = {
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(inst.soft, e[0] / SOFT, e[1] / SOFT, (e[2] - e[0]) / SOFT, (e[3] - e[1]) / SOFT,
         (e[0] - PAX) * sc, (e[1] - PAY) * sc, (e[2] - e[0]) * sc, (e[3] - e[1]) * sc);
-      // 再贴本体
+      // 再贴本体：直接盖上去，后面的匾、墙不从人身上透出来（甲 12-19 22:22；Claude 23:15）
+      if (!opt.mode) ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = alpha;
       ctx.imageSmoothingQuality = 'low';
       ctx.drawImage(inst.canvas, b[0] * res, b[1] * res, (b[2] - b[0]) * res, (b[3] - b[1]) * res,
