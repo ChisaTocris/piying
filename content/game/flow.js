@@ -5,6 +5,8 @@
 //   用在第一日→当夜、当夜→第七日、第七日→结尾；首页跳到“叩关”“当夜”也从“灯亮、幕布拉开”进。这几秒里不收按键。
 //   幕全黑的时候摆好下一段（调它的 start），拉开时景、人、光都已经换好。大幕的画法照《皮影格斗》content/theme.js 的 drawCurtain。
 // 还管：对话卡、选择卡、F 提示、上方一行提示、每段开头的字卡、键位卡、Esc 暂停、输了重来、慢放。
+// 对话是问礼那样的气泡，尾巴指着说话的影人，一个字一个字出（按 F 先出完，再按翻句）；选择卡是气泡加一条一行的选项条。
+//   这一段写了 cardAvoid()（屏幕上要露出来的方块，比如关下骑马的人、龙旂）时，气泡和选择卡躲开它们（见下面 place）。
 // P3 的段怎么接进来、能调哪些函数，见《接口.md》第 5 节。地址加 ?scene=day1 直接进那一段。画面上的字都在 content/text.js。
 // =============================================================
 const Flow = {
@@ -129,10 +131,11 @@ const Flow = {
   },
 
   // ---------------- 给各段用的 ----------------
-  say(name, text, done) { this._queue.push({ name, text, done }); if (!this._say) this.nextLine(); },
-  lines(list, done) { list.forEach((l, i) => this._queue.push({ name: l[0], text: l[1], done: i === list.length - 1 ? done : null })); if (!this._say) this.nextLine(); },
-  nextLine() { const l = this._queue.shift(); this._say = l ? Object.assign({ t: 0 }, l) : null; },
-  choose(title, options, pick) { this._choice = { title, options, pick, sel: 0, t: 0 }; },
+  // actor（可不给）= 说话的是台上哪个影人，气泡的尾巴指着他；不给就按名字找（见 speakerOf）
+  say(name, text, done, actor) { this._queue.push({ name, text, done, actor }); if (!this._say) this.nextLine(); },
+  lines(list, done) { list.forEach((l, i) => this._queue.push({ name: l[0], text: l[1], actor: l[2], done: i === list.length - 1 ? done : null })); if (!this._say) this.nextLine(); },
+  nextLine() { const l = this._queue.shift(); this._say = l ? Object.assign({ t: 0, k: 0, wait: 0 }, l) : null; },
+  choose(title, options, pick) { this._choice = { title, options, pick, sel: 0, t: 0, popT: 1, lastSel: 0 }; },
   busy() { return !!(this._say || this._choice || this.trans); },
   hint(text) { this._hint = text || ''; },
   prompt(target, label) { this._prompts.push({ target, label }); },
@@ -204,12 +207,12 @@ const Flow = {
   // 对话卡、选择卡吃掉的按键和点击；没吃掉的点击还给这一段
   updateCards(dt, clicks) {
     if (this._say) {
-      const s = this._say;
+      const s = this._say, n = s.text.length;
       s.t += dt;
+      if (s.k < n) { s.wait -= dt; while (s.wait <= 0 && s.k < n) { s.k++; s.wait += this.beat(s.text, s.k - 1); } }   // 一个字一个字出
       if (s.t > 0.25 && (Keys.hit('act') || Keys.hit('ok') || clicks.length)) {
-        const done = s.done;
-        this.nextLine();
-        if (done) done();
+        if (s.k < n) s.k = n;                                  // 按一下先把这一句出完，再按一下才翻句
+        else { const done = s.done; this.nextLine(); if (done) done(); }
       }
       return [];
     }
@@ -224,6 +227,7 @@ const Flow = {
       const zs = this.choiceZones();
       if (Input.takeMouseMove()) { const h = UI.hover(zs); if (h) c.sel = h.i; }
       for (const k of clicks) { const z = UI.hit(zs, k.x, k.y); if (z) pick = z.i; }
+      if (c.sel !== c.lastSel) { c.lastSel = c.sel; c.popT = 0; } else c.popT += dt;   // 换了一条：那一条微微弹一下
       if (pick >= 0 && c.t > 0.2) { this._choice = null; if (c.pick) c.pick(pick); }
       return [];
     }
@@ -324,37 +328,130 @@ const Flow = {
     if (c.sub) U.text(ctx, c.sub, 960, 580, 34, '#f3e2bc', { stroke: 'rgba(40,16,6,0.8)', strokeWidth: 5 });
     ctx.restore();
   },
-  // 对话卡：放在城墙墙面那一条（上面是城头上的人，下面是关下的人，都不挡）
+  // ---------------- 对话（气泡）、选择卡：放在哪、怎么画 ----------------
+  // 样子照甲认过的问礼气泡和选项条（颜色、形状在 engine/ui.js 的 UI.bubble、UI.button）。放在哪：
+  //   · 说话的是城头上的人（守卒、老军、罗通）→ 气泡在他脚下的墙面上，尾巴朝上指着他；
+  //   · 是关下的人 → 气泡在他头顶上，尾巴朝下；头顶上放不下（骑马的、举着龙旂的人高）→ 放在他旁边，尾巴朝他；
+  //   · 旁白（找不到说话的人）→ 墙面那一条正中，没有尾巴。选择卡 = 守卒问的那一句（气泡）+ 下面一条一行的选项条。
+  // 都不压住这一段 cardAvoid() 给的方块（关下被问的人、龙旂驾牌；屏幕坐标 [{x, y, w, h}]）：挡着就往右、往左挪开。
+  // 一打开就定下放在哪（存在卡上），开着的时候不跟着挪。出字照问礼的节奏（beat）。
+  BUB: { padX: 30, padY: 22, maxW: 880, minW: 240, name: 30, text: 40, line: 52, gap: 34 },
+  SPEAKER: { 老军: 'laojun', 罗通: 'luotong', 医者: 'yizhe', 教书先生: 'xiansheng', 军士: 'junshi', 关下: 'qima' },
+  speakerOf(s) {
+    if (s.actor) return s.actor;
+    if (s.name === '守卒') return this.player;
+    const id = this.SPEAKER[s.name], def = id ? Stage.findDef(id) : null;
+    return (def && Stage.actors.find(a => a.def === def && a.layer === 'mid' && a.visible !== false && a.alpha > 0.3)) || null;
+  },
+  avoidRects() {
+    const S = this.scene;
+    try { return (S && S.cardAvoid && S.cardAvoid()) || []; } catch (e) { Game.reportError(e && e.stack ? e.stack : String(e)); return []; }
+  },
+  // 影人的头在屏幕上的哪：x、top 头顶、cy 脸中间（有 P2 的 Puppets 就照关节算，没有就照尺子估）
+  headOf(a) {
+    const P = typeof Puppets !== 'undefined' && Puppets.pointOf ? Puppets : null, k = a.scale || 1;
+    const t = P && P.pointOf(a, 'head', 0, -100), c = P && P.pointOf(a, 'head', 0, -45);
+    return { x: Stage.screenX(a.layer, c ? c.x : a.x), top: t ? t.y : a.y - Stage.H * k, cy: c ? c.y : a.y - 0.86 * Stage.H * k };
+  },
+  // w×h 的一块放在哪：返回 { x, y, side 尾巴在哪条边, at 尾巴根的位置, to 尾巴尖偏向哪 }
+  place(w, h, a) {
+    const avoid = this.avoidRects(), G = this.BUB.gap;
+    const free = b => b.x >= 30 && b.x + w <= 1890 && b.y >= Stage.TOP + 14 && b.y + h <= 1070 && !avoid.some(r => U.overlap({ x: b.x, y: b.y, w, h }, r));
+    const slide = b => {                                                   // 挡着就挪到挡着它的那几块右边、左边
+      if (free(b)) return b;
+      const hit = avoid.filter(r => r.y < b.y + h && r.y + r.h > b.y);
+      if (!hit.length) return null;
+      for (const x of [Math.max(...hit.map(r => r.x + r.w)) + G, Math.min(...hit.map(r => r.x)) - G - w]) { const c = Object.assign({}, b, { x }); if (free(c)) return c; }
+      return null;
+    };
+    const tries = [];
+    if (a && a.visible !== false) {
+      const hd = this.headOf(a);
+      if (a.y < Stage.GROUND - 100) tries.push({ x: hd.x - w / 2, y: Stage.TOP + 40, side: 'top', at: hd.x });   // 城头上的人：脚下
+      else {
+        tries.push({ x: hd.x - w / 2, y: hd.top - G - h, side: 'bottom', at: hd.x });                           // 关下的人：头顶上
+        const y = U.clamp(hd.cy - h / 2, Stage.TOP + 30, Stage.GROUND - 20 - h);
+        tries.push({ x: hd.x + 60 + G, y, side: 'left', at: hd.cy }, { x: hd.x - 60 - G - w, y, side: 'right', at: hd.cy });   // 旁边（右边先）
+      }
+    }
+    tries.push({ x: 960 - w / 2, y: 432, side: null });                                                           // 旁白：正中
+    for (const t of tries) {
+      const b = slide(Object.assign({}, t, { x: U.clamp(t.x, 30, 1890 - w) }));
+      if (b) return Object.assign(b, { to: b.at });
+    }
+    return { x: 960 - w / 2, y: 432, side: null };
+  },
+  // 出字的节奏（照问礼 app.js 的 beat）：一个字约 50 毫秒；逗号、顿号、分号、冒号后多停 3.5 个字，
+  // 句号、问号、叹号后停 7 个，省略号停 13 个（“……”只在第二个后面停）；句号后面紧跟引号、括号先不停
+  CHAR: 0.05,
+  beat(t, i) {
+    const c = t[i], n = t[i + 1], ms = this.CHAR;
+    if (c === '…') return n === '…' ? ms : ms * 13;
+    if ('。！？'.includes(c)) return n && '”」）'.includes(n) ? ms : ms * 7;
+    if ('，、；：'.includes(c)) return ms * 3.5;
+    return ms;
+  },
+  // 气泡多大：照整句的字量好（出字时不变大小），最多三行
+  sayBox(s) {
+    if (s.box) return s.box;
+    const B = this.BUB, ctx = Game.ctx;
+    ctx.save();
+    ctx.font = U.font(B.text, true); const tw = ctx.measureText(s.text).width;
+    ctx.font = U.font(B.name, true); const nw = s.name ? ctx.measureText(s.name).width + 64 : 0;   // 名字那一行右头留给 F
+    const inner = U.clamp(Math.max(tw, nw), B.minW - 2 * B.padX, B.maxW - 2 * B.padX);
+    ctx.font = U.font(B.text, true); const lines = U.wrap(ctx, s.text, inner).slice(0, 3);
+    ctx.restore();
+    const w = Math.ceil(inner + 2 * B.padX), h = 2 * B.padY + (s.name ? B.name + 10 : 0) + lines.length * B.line - 8;
+    return (s.box = Object.assign(this.place(w, h, this.speakerOf(s)), { w, h, lines }));
+  },
   drawSay(ctx) {
-    const s = this._say, x = 360, y = 432, w = 1200, h = 170;
+    const s = this._say, B = this.sayBox(s), P = this.BUB, x = B.x, y = B.y;
     ctx.save();
     ctx.globalAlpha = Math.min(1, s.t / 0.15);
-    paperPanel(ctx, x, y, w, h, 0.92);
-    if (s.name) U.text(ctx, s.name, x + 40, y + 42, 34, '#a8201a', { align: 'left', bold: true });
-    ctx.font = U.font(40, true);
-    const lines = U.wrap(ctx, s.text, w - 120).slice(0, 2);
-    lines.forEach((l, i) => U.text(ctx, l, x + 40, y + 96 + i * 50, 40, '#2a1208', { align: 'left', bold: true }));
-    if (s.t > 0.25) UI.keycap(ctx, 'F', x + w - 70, y + h - 34, 22);
+    UI.bubble(ctx, x, y, B.w, B.h, B.side ? { side: B.side, at: B.at, to: B.to } : null);
+    let ty = y + P.padY, left = s.k;                                     // left = 还有几个字该出
+    if (s.name) { U.text(ctx, s.name, x + P.padX, ty + P.name / 2, P.name, CARD.name, { align: 'left', bold: true }); ty += P.name + 10; }
+    B.lines.forEach((l, i) => {
+      const part = l.slice(0, Math.max(0, left)); left -= l.length;
+      if (part) U.text(ctx, part, x + P.padX, ty + i * P.line + P.text / 2, P.text, CARD.ink, { align: 'left', bold: true });
+    });
+    if (s.k >= s.text.length && s.t > 0.25) UI.keycap(ctx, 'F', x + B.w - 58, y + P.padY + P.name / 2, 20);
     ctx.restore();
+  },
+  // 选择卡：上面一个气泡（守卒问的那一句，尾巴指着守卒），下面选项条一条一行
+  choiceBox(c) {
+    if (c.box) return c.box;
+    const B = this.BUB, ctx = Game.ctx, n = c.options.length, CH = 62, CG = 12, TS = 36;
+    ctx.save();
+    ctx.font = U.font(TS, true); const tw = ctx.measureText(c.title || '').width;
+    ctx.font = U.font(32, true); const ow = Math.ceil(Math.max(...c.options.map(o => ctx.measureText(o).width)) + 72);
+    ctx.restore();
+    const bw = Math.ceil(Math.max(B.minW, tw + 2 * B.padX)), bh = TS + 2 * B.padY, top = bh + 20;
+    const w = Math.max(bw, ow), h = top + n * (CH + CG);
+    const p = this.place(w, h, this.player);
+    const zones = c.options.map((o, i) => ({ id: 'opt' + i, i, x: p.x, y: p.y + top + i * (CH + CG), w: ow, h: CH }));
+    return (c.box = Object.assign(p, { w, h, bw, bh, zones }));
   },
   choiceZones() {
     const c = this._choice;
-    if (!c) return [];
-    const n = c.options.length, w = Math.min(380, (1140 - (n - 1) * 24) / n), x0 = 960 - (n * w + (n - 1) * 24) / 2;
-    return c.options.map((o, i) => ({ id: 'opt' + i, i, x: x0 + i * (w + 24), y: 510, w, h: 92 }));
+    return c ? this.choiceBox(c).zones : [];
   },
   drawChoice(ctx) {
-    const c = this._choice;
+    const c = this._choice, B = this.choiceBox(c), P = this.BUB;
     ctx.save();
     ctx.globalAlpha = Math.min(1, c.t / 0.15);
-    paperPanel(ctx, 360, 420, 1200, 200, 0.92);
-    U.text(ctx, c.title || '', 960, 468, 36, '#a8201a', { bold: true });
-    this.choiceZones().forEach((z, i) => {
-      ctx.font = U.font(30, true);
-      const label = c.options[i], size = ctx.measureText(label).width > z.w - 30 ? 24 : 30;
-      UI.button(ctx, z, label, i === c.sel, { size });
-    });
+    UI.bubble(ctx, B.x, B.y, B.bw, B.bh, B.side ? { side: B.side, at: B.at, to: B.to } : null);
+    U.text(ctx, c.title || '', B.x + P.padX, B.y + B.bh / 2 + 1, 36, CARD.ink, { align: 'left', bold: true });
     ctx.restore();
+    B.zones.forEach((z, i) => {                                          // 进场：一条接一条从下面升上来（每条错开 0.04 秒）
+      const k = U.easeOut((c.t - i * 0.04) / 0.32);
+      if (k <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = k;
+      const on = i === c.sel;
+      UI.button(ctx, Object.assign({}, z, { y: z.y + 8 * (1 - k) }), c.options[i], on, { size: 32, pop: on ? U.bump(c.popT, 0, 0.2) : 0 });
+      ctx.restore();
+    });
   },
   drawKeycard(ctx) {
     const k = this.keycard, a = k.out ? 1 - (k.t - k.out) / 0.8 : Math.min(1, k.t / 0.4);

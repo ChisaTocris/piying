@@ -46,35 +46,49 @@ const Stage = {
     topL: 900, topR: 2600,
     segs: [{ id: 0, x0: 880, x1: 1260 }, { id: 1, x0: 1740, x1: 2080 }, { id: 2, x0: 2080, x1: 2420 }],
     hide: { x: 380, y: 940 },
-    // 背景层坐标。路在左边的关沟里（城墙挡不住的地方）；营火和立马的骑兵在远处的山冈上，高过垛口，夜里一抬头就看得见
-    road: [{ x: 430, y: 560, s: 0.16 }, { x: 300, y: 610, s: 0.19 }, { x: 470, y: 670, s: 0.23 },
-      { x: 250, y: 740, s: 0.28 }, { x: 400, y: 805, s: 0.33 }, { x: 330, y: 846, s: 0.36 }],
-    farHide: { x: 330, y: 846 },
-    camp: [{ x: 600, y: 258 }, { x: 760, y: 246 }, { x: 980, y: 262 }],
-    farRider: { x: 860, y: 252, s: 0.3 },
+    // 背景层坐标。路在左边的关沟里：从敌营山冈下面的山口（约 y 390）之字形下到山脚（约 y 850），全程在 x 450 到 700
+    // （叩关停镜时正好落在中景山石和城墙左端之间）；s = 远处小人缩到多大。最后一点就是背景的山石 farHide（12-19 Q3 照三层总方案挪的）
+    road: [{ x: 640, y: 392, s: 0.14 }, { x: 540, y: 440, s: 0.16 }, { x: 660, y: 505, s: 0.19 }, { x: 530, y: 585, s: 0.23 },
+      { x: 650, y: 672, s: 0.27 }, { x: 540, y: 765, s: 0.32 }, { x: 470, y: 850, s: 0.36 }],
+    farHide: { x: 470, y: 850 },
+    // 敌营山冈（三层总方案第五节第 9 条，12-19 Q2 挪过）：营火 4 堆，都在 x 1000 以左，高低错开、不等距；
+    // r = 这一堆多大（0.5~1，光 0.25H 到 0.5H）。罗通亮相那一刻（镜头 x≈310）营火都不在他身后。
+    // 立马的一骑：站在山冈左头外面的近山脊上，罗通亮相时朝左正对着它。x 一定要小于 320：背景只走 0.3，
+    // 镜头往右挪到头（780）时，x 520 的一骑正好叠在城头最左的罗通身后（总方案写的 520 试过会叠），x 290 怎么挪都在他左边
+    camp: [{ x: 578, y: 318, r: 0.7 }, { x: 900, y: 266, r: 1 }, { x: 470, y: 330, r: 0.55 }, { x: 958, y: 292, r: 0.5 }],
+    farRider: { x: 290, y: 350, s: 0.26 },
   },
 
   // ---------------- 色卡：一档一行。数是 [红, 绿, 蓝]，单个的数是 0~1 ----------------
+  // 照 docs/三层总方案.md 第二节换的（12-19 Q3）：背景只用最浅的几档、彼此只差一点；最深的墨线只在中景；前景深，但是虚、淡。
+  // 黄昏天是杏色、远山灰赭，红袍才跳得出来；夜里靛青作底、人身后的远山亮（月下的雪山），火是唯一的暖色，冰最亮。
+  // lamp × lampA = 一盏灯照在幕上的那团亮（SET.lampPool 画）；edge = 四边暗角多深。glow、ink、fire、puppet 没动
   PALETTE: {
     day: {
-      silk: [238, 224, 192], sky: [228, 210, 172], sky2: [242, 230, 202], far: [186, 170, 138], near: [160, 140, 106],
-      wall: [214, 182, 132], wallDark: [178, 142, 96], wallLine: [112, 76, 44], ground: [204, 180, 136],
-      ink: [44, 24, 12], glow: [255, 247, 224], fire: [236, 140, 54], fgInk: [52, 32, 18], fgAlpha: 0.34, puppet: 1, edge: 0.42,
+      silk: [238, 224, 192], sky: [226, 212, 178], sky2: [242, 231, 204], far: [208, 197, 172], near: [186, 170, 140],
+      wall: [226, 204, 160], wallDark: [190, 158, 112], wallLine: [112, 76, 44], ground: [212, 192, 152],
+      ink: [44, 24, 12], glow: [255, 247, 224], fire: [236, 140, 54], fgInk: [70, 46, 28], fgAlpha: 0.30, puppet: 1, edge: 0.42,
+      lamp: [255, 244, 214], lampA: 0.55,
     },
     dusk: {
-      silk: [228, 184, 134], sky: [206, 132, 86], sky2: [238, 192, 140], far: [158, 112, 88], near: [128, 90, 66],
-      wall: [196, 146, 100], wallDark: [156, 108, 72], wallLine: [98, 58, 32], ground: [182, 136, 96],
-      ink: [40, 18, 10], glow: [255, 228, 184], fire: [248, 150, 56], fgInk: [50, 24, 14], fgAlpha: 0.38, puppet: 0.92, edge: 0.52,
+      silk: [232, 198, 154], sky: [212, 158, 122], sky2: [242, 208, 162], far: [196, 156, 134], near: [170, 130, 106],
+      wall: [218, 178, 130], wallDark: [178, 132, 90], wallLine: [100, 60, 34], ground: [198, 160, 116],
+      ink: [40, 18, 10], glow: [255, 228, 184], fire: [248, 150, 56], fgInk: [64, 34, 22], fgAlpha: 0.34, puppet: 0.92, edge: 0.52,
+      lamp: [255, 216, 150], lampA: 0.60,
     },
+    // 夜里（12-19 Q3 第二版，照审美文件“磁青底上的泥金泥银”）：天、远山、城墙、地面压到磁青，四边更暗；
+    // 灯晕改成泥金泥银、加亮，照在城头的人身后（影人是正片叠底贴上去的，身后亮人才看得清颜色）；红袍、冰、火把靠它亮出来
     night: {
-      silk: [58, 68, 96], sky: [26, 32, 58], sky2: [58, 66, 98], far: [44, 50, 78], near: [36, 40, 64],
-      wall: [104, 108, 130], wallDark: [74, 78, 100], wallLine: [34, 34, 52], ground: [78, 80, 102],
-      ink: [16, 12, 16], glow: [232, 222, 194], fire: [255, 168, 64], fgInk: [8, 8, 18], fgAlpha: 0.42, puppet: 0.78, edge: 0.62,
+      silk: [36, 46, 84], sky: [16, 24, 56], sky2: [64, 78, 124], far: [84, 98, 140], near: [44, 54, 94],
+      wall: [76, 88, 130], wallDark: [52, 62, 100], wallLine: [20, 26, 50], ground: [42, 52, 90],
+      ink: [16, 12, 16], glow: [232, 222, 194], fire: [255, 168, 64], fgInk: [10, 14, 34], fgAlpha: 0.42, puppet: 0.78, edge: 0.86,
+      lamp: [212, 218, 232], lampA: 0.62,
     },
     dawn: {
-      silk: [218, 208, 200], sky: [168, 168, 186], sky2: [238, 216, 196], far: [142, 138, 148], near: [120, 114, 122],
-      wall: [192, 172, 152], wallDark: [154, 136, 120], wallLine: [92, 76, 62], ground: [180, 164, 148],
-      ink: [38, 24, 20], glow: [255, 242, 222], fire: [240, 150, 70], fgInk: [46, 36, 32], fgAlpha: 0.32, puppet: 0.96, edge: 0.46,
+      silk: [222, 212, 202], sky: [176, 176, 192], sky2: [240, 220, 200], far: [178, 174, 182], near: [152, 146, 152],
+      wall: [206, 188, 166], wallDark: [166, 148, 130], wallLine: [92, 76, 62], ground: [188, 172, 154],
+      ink: [38, 24, 20], glow: [255, 242, 222], fire: [240, 150, 70], fgInk: [58, 46, 42], fgAlpha: 0.30, puppet: 0.96, edge: 0.46,
+      lamp: [255, 238, 216], lampA: 0.50,
     },
   },
   lightName: 'day',
@@ -102,6 +116,7 @@ const Stage = {
     for (const l of this.ORDER) this.layers[l] = this.layers[l].filter(o => o.set || o.keep);
     this.actors = this.actors.filter(a => a.keep);
     this.focusT = 0; this.focusOn = false; this.spotting = null;
+    this.cam.bias = 0;                 // 镜头偏移归 0（哪一段要偏，自己在 start() 里设）
   },
   resetProps() { this.ice = [0, 0, 0]; this.campfire = 0; this.torches = 0; this.gateOpen = 0; },
 
@@ -182,11 +197,11 @@ const Stage = {
       if (f.t >= f.dur) this._fade = null;
       this.makeColors();
     }
-    // 镜头：跟着一个影人（或看着某个 x），慢慢靠过去
+    // 镜头：跟着一个影人（或看着某个 x），慢慢靠过去。cam.bias = 跟人时再往左（负）或往右挪多少（叩关 -200：左边留给关外）
     const c = this.cam;
     let want = c.x;
     if (c.look !== null && c.look !== undefined) want = c.look - this.W / 2;
-    else if (c.follow) want = c.follow.x - this.W / 2 + (c.follow.facing || 1) * 60;
+    else if (c.follow) want = c.follow.x - this.W / 2 + (c.follow.facing || 1) * 60 + (c.bias || 0);
     want = U.clamp(want, 0, this.WORLD - this.W);
     c.x += (want - c.x) * (1 - Math.exp(-dt * 2.6));
     for (const l of this.ORDER) for (const o of this.layers[l].slice()) if (o.update) o.update(dt);
@@ -203,6 +218,7 @@ const Stage = {
     const Lc = this.Lc, now = this.time;
     ctx.fillStyle = Lc.silk;
     ctx.fillRect(0, 0, this.W, this.HGT);
+    if (this.rise.bg < 1) SET.lampPool(ctx, this.LAMP.x, this.LAMP.y);   // 开头背景还没立起来：幕布一亮先看见灯
     for (const l of this.ORDER) {
       const r = U.easeOut(this.rise[l]);
       if (r <= 0.001) continue;
@@ -228,14 +244,15 @@ const Stage = {
     ctx.globalAlpha = this.L.edge;
     ctx.drawImage(SET.vignette(), 0, 0, this.W, this.HGT);
     ctx.restore();
-    // 亮相：别处压暗
+    // 亮相：别处压暗。夜里幕本来就暗，照白天那样压看不出来：夜里压得更深，亮的那一圈也收紧（12-19 Q2）
     if (this.spotting && this.spotting.actor) {
       const s = this.spotting, a = s.actor;
       const k = Math.min(1, s.t / 0.45, (s.dur - s.t) / 0.5);
       const cx = this.screenX(a.layer, a.x), cy = a.y - this.H * 0.55 * (a.scale || 1);
+      const nk = U.clamp((0.96 - this.L.puppet) / 0.18, 0, 1);       // 夜里 1，白天、天亮 0（看色卡里影人整体多亮）
       ctx.save();
-      ctx.globalAlpha = 0.7 * U.ease(k);
-      ctx.drawImage(SET.spotMask(), cx - this.W, cy - this.HGT, this.W * 2, this.HGT * 2);
+      ctx.globalAlpha = U.lerp(0.7, 0.9, nk) * U.ease(k);
+      ctx.drawImage(SET.spotMask(nk > 0.5), cx - this.W, cy - this.HGT, this.W * 2, this.HGT * 2);
       ctx.restore();
     }
     if (Game.params.has('ruler')) this.drawRuler(ctx);
@@ -515,6 +532,7 @@ const SET = {
     add('bg', -80, (ctx, now, L) => this.mountains(ctx, L, 'near'));
     add('bg', -70, (ctx, now, L) => this.ridgeWall(ctx, L));
     add('bg', -60, (ctx, now, L) => this.road(ctx, L));
+    add('bg', -55, (ctx, now, L) => this.lampPool(ctx, Stage.layerX('bg', Stage.LAMP.x), Stage.LAMP.y - (1 - U.easeOut(Stage.rise.bg)) * 160));   // 灯晕：不跟镜头走，开头背景立起来时也不跟着动
     add('bg', -50, (ctx, now, L) => this.camp(ctx, L, now));
     add('bg', 50, (ctx, now, L) => this.farRock(ctx, L));          // 远处小人藏进去的山石（在小人前面）
     // ---- 中景 ----
@@ -537,13 +555,18 @@ const SET = {
     ctx.fillStyle = g;
     ctx.fillRect(-100, 0, 2400, 1080);
   },
-  // 两重远山：远的淡、矮、细节少；近的深一点。左边留出关沟（两山夹一谷），路从山口绕下来
+  // 两重远山的山脊（背景层坐标）。画的时候点和点之间用二次曲线连（点是控制点，真的山脊比山头的点略低）。
+  // 远山：右半是长城爬的那道山脊（ridgeWall 照这条线现算高低），x 1045 上下是一道山坳；左边是敌营那道山冈（mountains 里另画，只到 x 1000）。
+  // 近山：左边开一道关沟，山口在 x 620、y 393 上下，路从这里之字形下到山脚；下沿画到 y 1000，和中景的地接上，不露天色（12-19 Q3）
+  MOUNT: {
+    far: [[-100, 1000], [-40, 420], [120, 330], [260, 380], [420, 300], [560, 290], [700, 262], [880, 250], [1000, 272], [1060, 306],
+      [1220, 196], [1400, 250], [1560, 176], [1760, 236], [1960, 168], [2200, 240], [2300, 1000]],
+    near: [[-100, 1000], [-90, 560], [0, 470], [120, 400], [250, 352], [380, 336], [500, 372], [620, 400], [720, 372], [840, 318],
+      [980, 344], [1120, 324], [1280, 372], [1440, 336], [1620, 388], [1800, 352], [1980, 398], [2180, 366], [2300, 384], [2300, 1000]],
+  },
+  // 两重远山：远的淡、细节少；近的深一点（背景只用最浅的几档，平涂，不描边、不镂空）
   mountains(ctx, L, which) {
-    const far = which === 'far';
-    // 远山的脊高过城头的垛口（垛口顶 y≈274），所以城墙后面也看得见远山；近山矮一点，从垛口之间透出来。左边低下去是关沟
-    const pts = far
-      ? [[-100, 760], [-40, 420], [120, 330], [260, 380], [420, 300], [560, 290], [700, 262], [880, 248], [1060, 268], [1220, 196], [1400, 250], [1560, 176], [1760, 236], [1960, 168], [2200, 240], [2300, 760]]
-      : [[-100, 900], [-60, 600], [80, 520], [220, 560], [340, 620], [440, 660], [560, 600], [700, 470], [860, 380], [1040, 420], [1180, 330], [1340, 400], [1500, 350], [1660, 420], [1820, 360], [2000, 430], [2300, 400], [2300, 900]];
+    const far = which === 'far', pts = this.MOUNT[which];
     ctx.beginPath();
     ctx.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < pts.length - 1; i++) {
@@ -552,195 +575,408 @@ const SET = {
     }
     ctx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
     ctx.closePath();
-    ctx.fillStyle = far ? Stage.mix('far', 'sky2', 0.35, 0.9) : Stage.rgba('near', 0.92);
+    ctx.fillStyle = far ? Stage.mix('far', 'sky2', 0.35, 0.9) : L.near;      // 近山不透：后面的山冈、远山的下沿不会透出来
     ctx.fill();
-    if (!far) {                       // 近山上几道淡淡的皴（少、散）
-      ctx.strokeStyle = Stage.rgba('ink', 0.12); ctx.lineWidth = 2;
+    if (!far) {                       // 近山上几道淡淡的皴（少、散，避开路）
+      ctx.strokeStyle = Stage.rgba('ink', 0.1); ctx.lineWidth = 2; ctx.lineCap = 'round';
       ctx.beginPath();
-      for (const [x, y, l] of [[120, 600, 90], [900, 430, 120], [1250, 420, 70], [1700, 470, 110], [2050, 500, 80]]) { ctx.moveTo(x, y); ctx.quadraticCurveTo(x + l * 0.4, y + 30, x + l, y + 70); }
+      for (const [x, y, l] of [[40, 520, 90], [262, 404, 70], [800, 372, 110], [1240, 400, 80], [1720, 400, 100]]) { ctx.moveTo(x, y); ctx.quadraticCurveTo(x + l * 0.4, y + 30, x + l, y + 70); }
       ctx.stroke();
-    } else {                          // 远处的山冈：夜里营火和立马的骑兵在这上面
-      ctx.fillStyle = Stage.mix('far', 'near', 0.5, 0.85);
-      ctx.beginPath(); ctx.moveTo(470, 330); ctx.quadraticCurveTo(560, 262, 700, 256); ctx.quadraticCurveTo(860, 248, 1010, 268); ctx.quadraticCurveTo(1100, 300, 1150, 340); ctx.closePath(); ctx.fill();
+    } else {                          // 远处的山冈（敌营）：只到 x 1000，下半截藏在近山后面；夜里营火和立马的骑兵在这上面。山脊约 y 250~300
+      const hg = ctx.createLinearGradient(0, 250, 0, 430);      // 山脚淡进远山里，没有硬边
+      hg.addColorStop(0, Stage.mix('far', 'near', 0.5, 0.85)); hg.addColorStop(0.55, Stage.mix('far', 'near', 0.5, 0.7)); hg.addColorStop(1, Stage.mix('far', 'near', 0.5, 0));
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.moveTo(330, 430); ctx.quadraticCurveTo(430, 300, 600, 266);
+      ctx.quadraticCurveTo(780, 244, 920, 256); ctx.quadraticCurveTo(974, 262, 1000, 302); ctx.lineTo(1004, 430); ctx.closePath(); ctx.fill();
     }
   },
-  // 山脊上的长城线：沿近山的脊爬，几座敌台大小不一、隔得不匀
+  // 山脊上的长城线：从垛口后面（山坳里，x 1040）升起来，沿远山的脊往右爬，越远越细越淡（线 3 到 2 像素，墨 0.22 降到 0.08），
+  // 到 x 2100 淡没；三座敌台在三个山头上，一座比一座小（0.1H、0.075H、0.05H），平涂。高低照 MOUNT.far 按画山的同一条曲线取样，只算一次
   ridgeWall(ctx, L) {
-    const ridge = [[700, 476], [780, 420], [860, 386], [950, 398], [1040, 416], [1110, 370], [1180, 336], [1260, 362], [1340, 396], [1420, 372], [1500, 356], [1580, 384], [1660, 414], [1740, 384], [1820, 366], [1910, 396], [2000, 426], [2150, 414], [2300, 404]];
-    ctx.strokeStyle = Stage.rgba('ink', 0.38); ctx.lineWidth = 5; ctx.lineJoin = 'round';
-    ctx.beginPath(); ridge.forEach(([x, y], i) => (i ? ctx.lineTo(x, y - 10) : ctx.moveTo(x, y - 10))); ctx.stroke();
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = 0; i < ridge.length - 1; i++) {              // 垛口：一串小齿
-      const [x0, y0] = ridge[i], [x1, y1] = ridge[i + 1];
-      for (let t = 0; t < 1; t += 0.25) { const x = U.lerp(x0, x1, t), y = U.lerp(y0, y1, t) - 12; ctx.moveTo(x, y); ctx.lineTo(x, y - 5); }
+    const R = this._ridge || (this._ridge = (() => {
+      const p = this.MOUNT.far, tab = [];
+      let a = p[0];
+      for (let i = 1; i < p.length - 1; i++) {
+        const c = p[i], b = [(c[0] + p[i + 1][0]) / 2, (c[1] + p[i + 1][1]) / 2];
+        for (let k = 0; k < 16; k++) { const t = k / 16, u = 1 - t; tab.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); }
+        a = b;
+      }
+      const yAt = x => { for (let i = 1; i < tab.length; i++) if (tab[i][0] >= x) { const m = tab[i - 1], n = tab[i]; return U.lerp(m[1], n[1], (x - m[0]) / ((n[0] - m[0]) || 1)); } return tab[tab.length - 1][1]; };
+      const line = [];
+      for (let x = 1040; x <= 2100; x += 10) line.push([x, yAt(x) - 2]);
+      const towers = [[1222, 0.1], [1560, 0.075], [1960, 0.05]].map(([cx, k]) => {
+        let x = cx; for (let t = cx - 50; t <= cx + 50; t += 2) if (yAt(t) < yAt(x)) x = t;
+        return [x, yAt(x) + 2, k * Stage.H];
+      });
+      return { line, towers };
+    })());
+    const g = ctx.createLinearGradient(1040, 0, 2100, 0);
+    g.addColorStop(0, Stage.rgba('ink', 0)); g.addColorStop(0.04, Stage.rgba('ink', 0.22));
+    g.addColorStop(0.8, Stage.rgba('ink', 0.08)); g.addColorStop(1, Stage.rgba('ink', 0));
+    ctx.strokeStyle = g; ctx.fillStyle = g; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [a, b, w] of [[1040, 1420, 3], [1420, 1780, 2.5], [1780, 2100, 2]]) {
+      ctx.lineWidth = w; ctx.beginPath();
+      for (const [x, y] of R.line) if (x >= a && x <= b) { if (x === a) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.stroke();
     }
-    ctx.stroke();
-    ctx.fillStyle = Stage.rgba('ink', 0.3);
-    for (const [x, y, w, h] of [[860, 386, 18, 20], [1180, 336, 24, 26], [1500, 356, 15, 16], [1820, 366, 20, 22]]) ctx.fillRect(x - w / 2, y - h - 6, w, h);
+    for (const [x, y, h] of R.towers) {
+      const w = h * 0.9;
+      ctx.beginPath(); ctx.moveTo(x - w / 2, y); ctx.lineTo(x - w * 0.42, y - h); ctx.lineTo(x + w * 0.42, y - h); ctx.lineTo(x + w / 2, y); ctx.closePath(); ctx.fill();
+    }
   },
-  // 关沟里的路：从山口绕下来（背景），到山脚接到中景
+  // 关沟里的路：从山口（Stage.P.road 第一点）一段一段之字形下到山脚（最后一点，背景山石后面），越近越宽（宽 = 0.5H × 那一点的 s）。
+  // 路面平涂，山口那一头淡进去；路上两道断续的车辙线。路面、车辙和中景的路（SET.ground）同一个颜色
   road(ctx, L) {
-    const r = Stage.P.road;
-    ctx.strokeStyle = Stage.mix('ground', 'glow', 0.25, 0.55); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(r[0].x, r[0].y);
-    for (let i = 1; i < r.length - 1; i++) ctx.quadraticCurveTo(r[i].x, r[i].y, (r[i].x + r[i + 1].x) / 2, (r[i].y + r[i + 1].y) / 2);
-    ctx.lineTo(r[r.length - 1].x, r[r.length - 1].y);
-    ctx.lineWidth = 10; ctx.stroke();
-    ctx.lineWidth = 20; ctx.globalAlpha = 0.35; ctx.stroke(); ctx.globalAlpha = 1;
+    const r = Stage.P.road, gr = Stage.L.ground, gl = Stage.L.glow;
+    const rgb = [0, 1, 2].map(j => U.lerp(gr[j], gl[j], 0.22) | 0).join(',');
+    const g = ctx.createLinearGradient(0, r[0].y - 14, 0, r[0].y + 36);
+    g.addColorStop(0, 'rgba(' + rgb + ',0)'); g.addColorStop(1, 'rgba(' + rgb + ',1)');
+    ctx.globalAlpha *= 0.55;                            // 背景最淡：路面半透，压在近山上只亮一点
+    ctx.beginPath();                                    // 每段一个梯形、每个拐角一个圆，同一个方向绕，一次填满（叠着的地方不会更亮）
+    for (let i = 0; i < r.length - 1; i++) {
+      const a = r[i], b = r[i + 1], wa = 0.25 * Stage.H * a.s, wb = 0.25 * Stage.H * b.s;
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+      let q = [[a.x + nx * wa, a.y + ny * wa], [b.x + nx * wb, b.y + ny * wb], [b.x - nx * wb, b.y - ny * wb], [a.x - nx * wa, a.y - ny * wa]];
+      let area = 0;
+      for (let j = 0; j < 4; j++) { const p = q[j], n = q[(j + 1) % 4]; area += p[0] * n[1] - n[0] * p[1]; }
+      if (area < 0) q = q.reverse();
+      ctx.moveTo(q[0][0], q[0][1]); for (let j = 1; j < 4; j++) ctx.lineTo(q[j][0], q[j][1]); ctx.closePath();
+    }
+    for (const p of r.slice(0, -1)) { const w = 0.25 * Stage.H * p.s; ctx.moveTo(p.x + w, p.y); ctx.arc(p.x, p.y, w, 0, Math.PI * 2); }   // 最后一点在山石后面，不画圆头
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = Stage.mix('ground', 'wallDark', 0.6, 0.5); ctx.lineCap = 'butt';
+    for (let i = 2; i < r.length - 1; i++) {            // 车辙：只画近处几段，远的看不清
+      const a = r[i], b = r[i + 1], s = (a.s + b.s) / 2, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len, o = 0.11 * Stage.H * s;
+      ctx.lineWidth = Math.max(1, 3.4 * s); ctx.setLineDash([120 * s, 50 * s, 40 * s, 70 * s]);
+      ctx.beginPath();
+      for (const k of [-1, 1]) { ctx.moveTo(a.x + nx * o * k, a.y + ny * o * k); ctx.lineTo(b.x + nx * o * k, b.y + ny * o * k); }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
   },
+  // 营火：Stage.P.camp 每堆 {x, y, r}，r = 这一堆多大（光的直径 150r：0.25H 到 0.5H）；平涂，不描边。
+  // Stage.campfire 从 0 涨到 1 时一堆接一堆亮起来（照数组的先后）
   camp(ctx, L, now) {
     const k = Stage.campfire;
     if (k <= 0.01) return;
-    const glow = this.glowSprite();
+    const glow = this.glowSprite(), n = Stage.P.camp.length;
     Stage.P.camp.forEach((p, i) => {
-      const fl = 0.85 + 0.15 * Math.sin(now * (7 + i) + i * 2);
+      const r = p.r || 0.8, ki = U.clamp(k * 1.6 - i * 0.6 / Math.max(1, n - 1), 0, 1);
+      if (ki <= 0.01) return;
+      const fl = 0.85 + 0.15 * Math.sin(now * (7 + i) + i * 2), d = 150 * r;
       ctx.save();
-      ctx.globalAlpha = k * 0.8 * fl;
+      ctx.globalAlpha = ki * 0.8 * fl;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(glow, p.x - 70, p.y - 70, 140, 140);
+      ctx.drawImage(glow, p.x - d / 2, p.y - d / 2, d, d);
       ctx.restore();
-      ctx.fillStyle = Stage.rgba('fire', k);
-      ctx.beginPath(); ctx.ellipse(p.x, p.y - 6, 5, 9 * fl, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = Stage.rgba('fire', ki);
+      ctx.beginPath(); ctx.ellipse(p.x, p.y - 6 * r, 1.5 + 4 * r, (2 + 8 * r) * fl, 0, 0, Math.PI * 2); ctx.fill();
     });
   },
+  // 背景里的山石：远处的小人走到路的最后一点（Stage.P.farHide）就藏进去。和中景的山石（SET.ROCKS）同一个样子，缩到 0.4；
+  // 背景只平涂，不描边、不刻
   farRock(ctx, L) {
-    const { x, y } = Stage.P.farHide;
-    ctx.fillStyle = Stage.mix('near', 'ink', 0.25, 0.95);
-    ctx.beginPath();
-    ctx.moveTo(x - 70, y + 14); ctx.quadraticCurveTo(x - 64, y - 46, x - 20, y - 60); ctx.quadraticCurveTo(x + 22, y - 74, x + 52, y - 40);
-    ctx.quadraticCurveTo(x + 78, y - 10, x + 74, y + 14); ctx.closePath(); ctx.fill();
+    const { x, y } = Stage.P.farHide, k = 0.4;
+    ctx.fillStyle = Stage.mix('near', 'wallDark', 0.65);
+    for (const rock of this.ROCKS) {
+      ctx.beginPath();
+      rock.pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px * k, y + 14 + py * k) : ctx.moveTo(x + px * k, y + 14 + py * k)));
+      ctx.closePath(); ctx.fill();
+    }
   },
 
   // ---------------- 中景 ----------------
+  // 地：平涂；路从山石后面接着出来、到关门前，只比地亮一点，路上两道断续的车辙线，和背景的路同一个颜色（SET.road）
   ground(ctx, L) {
     const G = Stage.GROUND;
     ctx.fillStyle = L.ground;
     ctx.fillRect(-60, G - 10, Stage.WORLD + 120, 1080 - G + 20);
-    ctx.fillStyle = Stage.mix('ground', 'glow', 0.3, 0.6);         // 路：从左边山脚到关门前，亮一点
-    ctx.beginPath(); ctx.moveTo(-60, G + 40); ctx.quadraticCurveTo(700, G + 10, 1360, G - 2); ctx.lineTo(1640, G - 2); ctx.quadraticCurveTo(1300, G + 70, -60, G + 110); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = Stage.rgba('ink', 0.14); ctx.lineWidth = 2;
+    ctx.fillStyle = Stage.mix('ground', 'glow', 0.22);       // 左头藏在山石脚下（山石最右到 x 520），往右宽出来，到关门前收窄
+    ctx.beginPath(); ctx.moveTo(330, G - 6); ctx.quadraticCurveTo(820, G - 10, 1380, G - 2); ctx.lineTo(1630, G - 2);
+    ctx.quadraticCurveTo(1000, G + 76, 440, G + 12); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = Stage.mix('ground', 'wallDark', 0.6, 0.45); ctx.lineWidth = 2; ctx.lineCap = 'butt';
+    ctx.setLineDash([90, 40, 36, 60]);
+    ctx.beginPath(); ctx.moveTo(470, G + 4); ctx.quadraticCurveTo(940, G + 16, 1420, G + 4); ctx.stroke();
+    ctx.lineDashOffset = 50;
+    ctx.beginPath(); ctx.moveTo(480, G + 14); ctx.quadraticCurveTo(960, G + 40, 1480, G + 12); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    ctx.strokeStyle = Stage.rgba('ink', 0.1); ctx.lineWidth = 2;         // 地上几道短的皴（少、散）
     ctx.beginPath();
-    for (const [x, y, l] of [[120, 1000, 60], [520, 1030, 90], [900, 990, 50], [1180, 1050, 80], [1880, 1000, 70], [2300, 1040, 60], [2560, 990, 40]]) { ctx.moveTo(x, y); ctx.lineTo(x + l, y + 3); }
+    for (const [x, y, l] of [[660, 1040, 70], [1900, 1000, 70], [2340, 1044, 50]]) { ctx.moveTo(x, y); ctx.lineTo(x + l, y + 3); }
     ctx.stroke();
   },
+  // ---- 城墙、券门（皮影景片的样子；Q1 12-19 照《三层总方案》第五节第 2 条改）----
+  // 景片是一张染了色、半透明的皮子：墙面平涂皮子本色（wall），不满铺砖格；只在四处刻十来块砖（左端、券门右边、墙根、右头），
+  // 刻透的缝透灯光（glow），一段一段、不连成网，往外散开。关下站人的地方（x 1000~1350）和三段泼水的墙面中间不刻。
+  // 城头一道压顶、墙根一道条石、券脸一圈券石用阴面的色（wallDark）；描边用 wallLine。颜色全从色卡取，换光跟着变。
+  // 形状和刻缝的位置开始时算一次，存成 Path2D（放在 _brick 里，forget() 会一起清掉），每帧只是按这一刻的色填、描。
   brick() {
     if (this._brick) return this._brick;
-    const c = document.createElement('canvas'); c.width = 208; c.height = 96;
-    const o = c.getContext('2d');
-    o.fillStyle = '#fff'; o.fillRect(0, 0, 208, 96);
+    const S = Stage, T = S.TOP, G = S.GROUND, H = S.H, X1 = S.WORLD + 60, P = S.P.gate;
+    const hw = 0.475 * H, top = G - 1.3 * H, spring = top + hw, R2 = hw + 28;      // 券门净宽约 0.95H、净高 1.3H（不变）；券脸宽 28
+    const XT = 820, XB = 804, PT = G - 40;                                        // 墙的左头上 820、下 804（下宽上窄）；条石顶
+    const leftAt = y => XT + (XB - XT) * (y - T) / (G - T);
     let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let row = 0; row < 4; row++) for (let i = -1; i < 5; i++) {        // 每块砖深浅差一点
-      const x = i * 52 + (row % 2 ? 26 : 0), v = 228 + Math.floor(rnd() * 27);
-      o.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; o.fillRect(x + 2, row * 24 + 2, 48, 20);
+    const seg = (pa, x0, y0, x1, y1) => { pa.moveTo(x0, y0); pa.lineTo(x1, y1); };
+    const A = { hw, top, spring, R2, PT };
+    // 墙面（留出券门）、门洞
+    const face = A.face = new Path2D();
+    face.moveTo(XT, T); face.lineTo(X1, T); face.lineTo(X1, G); face.lineTo(P.x + hw, G); face.lineTo(P.x + hw, spring);
+    face.arc(P.x, spring, hw, 0, Math.PI, true); face.lineTo(P.x - hw, G); face.lineTo(XB, G); face.closePath();
+    const hole = A.hole = new Path2D();
+    hole.moveTo(P.x - hw, G); hole.lineTo(P.x - hw, spring); hole.arc(P.x, spring, hw, Math.PI, 0); hole.lineTo(P.x + hw, G); hole.closePath();
+    // 城头的压顶、墙根的条石
+    A.cope = new Path2D(); A.cope.rect(XT - 8, T - 2, X1 - XT + 8, 18);
+    const plinth = A.plinth = new Path2D();
+    plinth.moveTo(leftAt(PT), PT); plinth.lineTo(P.x - hw, PT); plinth.lineTo(P.x - hw, G); plinth.lineTo(XB, G); plinth.closePath();
+    plinth.rect(P.x + hw, PT, X1 - P.x - hw, G - PT);
+    // 券脸：一圈 15 块券石，当中一块券心石高出一点；门洞两边各一条门垛石
+    const ring = A.ring = new Path2D(), N = 15, ka = Math.PI / N;
+    const at = (a, r) => [P.x + Math.cos(a) * r, spring + Math.sin(a) * r];
+    ring.arc(P.x, spring, R2, Math.PI, 0); ring.lineTo(P.x + hw, spring); ring.arc(P.x, spring, hw, 0, Math.PI, true); ring.closePath();
+    const k0 = 1.5 * Math.PI - ka / 2, k1 = 1.5 * Math.PI + ka / 2;
+    let q = at(k0, hw); ring.moveTo(q[0], q[1]); q = at(k0 - 0.015, R2 + 9); ring.lineTo(q[0], q[1]);
+    q = at(k1 + 0.015, R2 + 9); ring.lineTo(q[0], q[1]); q = at(k1, hw); ring.lineTo(q[0], q[1]); ring.closePath();
+    ring.rect(P.x - hw - 16, spring, 16, PT - spring); ring.rect(P.x + hw, spring, 16, PT - spring);
+    // 刻透的缝（cuts，透灯光）和墨线（lines）
+    const cuts = A.cuts = new Path2D(), lines = A.lines = new Path2D();
+    const CH = 26, C0 = T + 22;                                                   // 一层砖高 26
+    const avoid = (x, y) => (x > 990 && x < 1360)                                  // 关下站人的地方
+      || S.P.segs.some(s => Math.abs(x - (s.x0 + s.x1) / 2) < (s.x1 - s.x0) * 0.3)   // 泼水的墙面中间
+      || (Math.abs(x - P.x) < R2 + 24 && y > top - 50);                            // 券门和券脸
+    // 四处砖：[中心 x, 中心 y, 横里多宽, 竖里多高]；离中心越远刻得越少（散开）
+    for (const [px, py, rx, ry] of [[874, 760, 64, 150], [1748, 806, 60, 84], [2084, 850, 66, 40], [2524, 730, 84, 136]]) {
+      for (let k = 0; C0 + (k + 1) * CH <= PT; k++) {
+        const by = C0 + k * CH, cy = by + CH / 2;
+        if (Math.abs(cy - py) > ry) continue;
+        let bx = px - rx * 1.4 - (k % 2 ? 0 : 22) - rnd() * 16;
+        while (bx < px + rx * 1.4) {
+          const bw = 44 + rnd() * 28, cx = bx + bw / 2, d = ((cx - px) / rx) ** 2 + ((cy - py) / ry) ** 2;
+          if (d < 1 && rnd() > d * d * 0.85 && !avoid(cx, cy) && bx > leftAt(by) + 6) {
+            const r = rnd();
+            if (r < 0.82) seg(cuts, bx + 5, by, bx + bw - 5, by);                   // 上面一道缝
+            if (r > 0.3) seg(cuts, bx + bw, by + 5, bx + bw, by + CH - 5);          // 右边一道缝（两道缝不碰头，留着皮子连着）
+            if (rnd() < 0.14) seg(lines, bx + 9, by + CH * 0.46, bx + bw * 0.58, by + CH * 0.62);   // 砖面一道细裂
+          }
+          bx += bw;
+        }
+      }
     }
-    o.strokeStyle = 'rgb(150,150,150)'; o.lineWidth = 2;
-    o.beginPath();
-    for (let row = 0; row < 4; row++) {
-      o.moveTo(0, row * 24 + 1); o.lineTo(208, row * 24 + 1);
-      for (let i = 0; i < 5; i++) { const x = i * 52 + (row % 2 ? 26 : 0) + 1; o.moveTo(x, row * 24); o.lineTo(x, row * 24 + 24); }
+    // 压顶当中一道刻槽，断断续续；压顶下沿隔一阵刻一个小口（刀口）
+    for (let x = XT + 4; x < X1 - 6;) { const l = 70 + rnd() * 170; seg(cuts, x, T + 7, Math.min(X1, x + l), T + 7); x += l + 7 + rnd() * 9; }
+    for (let x = XT + 30 + rnd() * 60; x < X1 - 20; x += 110 + rnd() * 160) { seg(cuts, x, T + 16, x + 3, T + 20.5); seg(cuts, x + 3, T + 20.5, x + 6, T + 16); }
+    // 左头里面一道刻槽（顺着斜边），断成几截
+    for (let y = T + 34; y < PT - 20;) { const l = 60 + rnd() * 90, y1 = Math.min(PT - 16, y + l); seg(cuts, leftAt(y) + 10, y, leftAt(y1) + 10, y1); y = y1 + 10 + rnd() * 8; }
+    // 条石：长短不一的几道竖缝，缝里透光
+    for (let x = leftAt(PT) + 90 + rnd() * 80; x < X1; x += 120 + rnd() * 110) {
+      if (Math.abs(x - P.x) < hw + 30) continue;
+      seg(cuts, x, PT + 6, x - 1.5, G - 6);
     }
-    o.stroke();
-    return (this._brick = c);
+    seg(lines, leftAt(PT), PT, P.x - hw - 16, PT); seg(lines, P.x + hw + 16, PT, X1, PT);
+    // 券石的缝：一道道往外放射，两头不碰边；券心石上刻一道
+    for (let i = 1; i < N; i++) { const a = Math.PI + ka * i, p0 = at(a, hw + 5), p1 = at(a, R2 - 4); seg(cuts, p0[0], p0[1], p1[0], p1[1]); }
+    q = at(1.5 * Math.PI, hw + 10); const q2 = at(1.5 * Math.PI, R2 + 2); seg(cuts, q[0], q[1], q2[0], q2[1]);
+    // 门垛石：两三道横缝，高低不一
+    for (const [sx, ys] of [[P.x - hw - 16, [744, 812, 868]], [P.x + hw, [770, 846]]]) for (const y of ys) seg(cuts, sx + 3, y, sx + 13, y);
+    return (this._brick = A);
   },
+  // 刻透的地方透多少光：白天最亮，夜里暗一点（灯还在幕后，只是整台压暗了）
+  cutAlpha() { return 0.38 + 0.37 * U.clamp((Stage.L.puppet - 0.78) / 0.22, 0, 1); },
   wall(ctx, L) {
-    const T = Stage.TOP, G = Stage.GROUND, x0 = 820, x1 = Stage.WORLD + 60, P = Stage.P.gate;
-    const hw = 0.475 * Stage.H, top = G - 1.3 * Stage.H, spring = top + hw;      // 券门：净宽约 0.95H、净高 1.3H
-    ctx.beginPath();                                                             // 墙面（留出券门）
-    ctx.moveTo(x0, G); ctx.lineTo(x0, T + 4); ctx.lineTo(x1, T + 4); ctx.lineTo(x1, G);
-    ctx.lineTo(P.x + hw, G); ctx.lineTo(P.x + hw, spring); ctx.arc(P.x, spring, hw, 0, Math.PI, true); ctx.lineTo(P.x - hw, G);
-    ctx.closePath();
-    ctx.fillStyle = L.wall; ctx.fill();
+    const A = this.brick(), S = Stage, G = S.GROUND, P = S.P.gate, hw = A.hw, top = A.top, cut = this.cutAlpha();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // 皮子：墙面平涂本色，半透明（后面的山透一点）；墙根暗一点
+    ctx.fillStyle = S.rgba('wall', 0.92); ctx.fill(A.face);
+    const sh = ctx.createLinearGradient(0, S.TOP + 200, 0, G);
+    sh.addColorStop(0, S.rgba('wallDark', 0)); sh.addColorStop(1, S.rgba('wallDark', 0.32));
+    ctx.fillStyle = sh; ctx.fill(A.face);
+    // 压顶、条石、券脸：阴面的色
+    ctx.fillStyle = S.rgba('wallDark', 0.92); ctx.fill(A.cope); ctx.fill(A.plinth); ctx.fill(A.ring);
+    // 刻透的缝：透灯光
+    ctx.strokeStyle = S.rgba('glow', cut); ctx.lineWidth = 2.2; ctx.stroke(A.cuts);
+    // 墨线：描边 2.8，细线 1.6
+    ctx.strokeStyle = L.wallLine;
+    ctx.lineWidth = 1.6; ctx.stroke(A.lines); ctx.stroke(A.cope); ctx.stroke(A.ring);
+    ctx.lineWidth = 2.8; ctx.stroke(A.face);
+    // 门洞里：两扇门（开了几成看 Stage.gateOpen；门往里开，看着变窄）。开着时看得见门洞深处，尽头那一头透亮
     ctx.save();
-    ctx.clip();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = ctx.createPattern(this.brick(), 'repeat');
-    ctx.fillRect(x0, T, x1 - x0, G - T);
-    ctx.globalCompositeOperation = 'source-over';
-    const sh = ctx.createLinearGradient(0, T, 0, G);                    // 墙根暗一点
-    sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, Stage.rgba('wallDark', 0.45));
-    ctx.fillStyle = sh; ctx.fillRect(x0, T, x1 - x0, G - T);
-    ctx.restore();
-    ctx.strokeStyle = L.wallLine; ctx.lineWidth = 3; ctx.stroke();
-    // 城头的压顶：一道深色的边，上面刻一排透光的小菱形（镂空）
-    ctx.fillStyle = L.wallDark; ctx.fillRect(x0 - 6, T - 2, x1 - x0 + 6, 16);
-    ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2; ctx.strokeRect(x0 - 6, T - 2, x1 - x0 + 6, 16);
-    ctx.fillStyle = Stage.rgba('glow', 0.55);
-    for (let x = x0 + 14; x < x1; x += 37) { ctx.beginPath(); ctx.moveTo(x, T + 1); ctx.lineTo(x + 5, T + 6); ctx.lineTo(x, T + 11); ctx.lineTo(x - 5, T + 6); ctx.fill(); }
-    ctx.fillStyle = L.wallDark;                                         // 墙的左头：收进去一层
-    ctx.fillRect(x0 - 26, T + 60, 26, G - T - 60);
-    ctx.strokeRect(x0 - 26, T + 60, 26, G - T - 60);
-    // 券脸：一圈券石
-    ctx.beginPath(); ctx.arc(P.x, spring, hw + 26, Math.PI, 0); ctx.lineTo(P.x + hw, spring); ctx.arc(P.x, spring, hw, 0, Math.PI, true); ctx.closePath();
-    ctx.fillStyle = L.wallDark; ctx.fill(); ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.beginPath();
-    for (let i = 1; i < 13; i++) { const a = Math.PI + Math.PI * i / 13; ctx.moveTo(P.x + Math.cos(a) * hw, spring + Math.sin(a) * hw); ctx.lineTo(P.x + Math.cos(a) * (hw + 26), spring + Math.sin(a) * (hw + 26)); }
-    ctx.stroke();
-    // 门洞里：两扇门（开了几成看 Stage.gateOpen），门上一排排门钉
-    ctx.save();
-    ctx.beginPath(); ctx.moveTo(P.x - hw, G); ctx.lineTo(P.x - hw, spring); ctx.arc(P.x, spring, hw, Math.PI, 0); ctx.lineTo(P.x + hw, G); ctx.closePath();
-    ctx.clip();
-    ctx.fillStyle = Stage.rgba('ink', 0.82); ctx.fillRect(P.x - hw, top, hw * 2, G - top);
-    const leaf = hw * (1 - 0.82 * U.ease(Stage.gateOpen));
-    const dk = Math.pow(Stage.L.puppet, 2.6);                         // 门的颜色跟着光走：夜里暗下去
+    ctx.clip(A.hole);
+    const leaf = hw * (1 - 0.82 * U.ease(S.gateOpen));
+    if (leaf < hw - 0.5) {
+      ctx.fillStyle = S.rgba('ink', 0.86); ctx.fill(A.hole);
+      const k = 0.6, vy = 660, fs = vy + k * (A.spring - vy), fb = vy + k * (G - vy), fh = k * hw;   // 尽头的券门：远小近大
+      ctx.fillStyle = S.rgba('ground', 0.3);
+      ctx.beginPath(); ctx.moveTo(P.x - hw, G); ctx.lineTo(P.x - fh, fb); ctx.lineTo(P.x + fh, fb); ctx.lineTo(P.x + hw, G); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = S.mix('silk', 'glow', 0.4, 0.55);
+      ctx.beginPath(); ctx.moveTo(P.x - fh, fb); ctx.lineTo(P.x - fh, fs); ctx.arc(P.x, fs, fh, Math.PI, 0); ctx.lineTo(P.x + fh, fb); ctx.closePath(); ctx.fill();
+    }
+    // 门扇：颜色从色卡取（阴面的色压深一点，像木头）；门板的缝刻透、淡；门钉每扇三列，刻透的小孔；当中一对门环
+    const wood = S.mix('wallDark', 'ink', 0.42, 0.95);
     for (const side of [-1, 1]) {
       const xa = side < 0 ? P.x - hw : P.x + hw - leaf;
-      ctx.fillStyle = 'rgba(' + (122 * dk | 0) + ',' + (62 * dk | 0) + ',' + (34 * dk | 0) + ',0.95)'; ctx.fillRect(xa, top, leaf, G - top);
-      ctx.strokeStyle = L.ink; ctx.lineWidth = 2; ctx.strokeRect(xa, top, leaf, G - top);
-      ctx.fillStyle = 'rgba(' + (214 * dk | 0) + ',' + (170 * dk | 0) + ',' + (90 * dk | 0) + ',0.85)';
-      for (let y = top + 70; y < G - 20; y += 44) for (let x = xa + 16; x < xa + leaf - 8; x += 28) { ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = wood; ctx.fillRect(xa, top, leaf, G - top);
+      ctx.strokeStyle = S.rgba('glow', cut * 0.45); ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (const f of [0.34, 0.67]) { const x = xa + leaf * f; ctx.moveTo(x, top + 8); ctx.lineTo(x, G - 8); }
+      ctx.stroke();
+      ctx.fillStyle = S.rgba('glow', cut);
+      ctx.beginPath();
+      for (const f of [0.2, 0.5, 0.8]) for (const y of [622, 692, 762, 832, 898]) { const x = xa + leaf * (side < 0 ? f : 1 - f); ctx.moveTo(x + 3.2, y); ctx.arc(x, y, 3.2, 0, Math.PI * 2); }
+      ctx.fill();
+      const rx = side < 0 ? xa + leaf - 12 : xa + 12;
+      ctx.strokeStyle = L.ink; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(rx, 792, 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.4; ctx.strokeRect(xa, top, leaf, G - top);
     }
     ctx.restore();
   },
-  // 冰：从城头往下长（每段墙一块，Stage.ice[i] 是长到几成）
+  // 冰：从城头往下长（每段墙一块，Stage.ice[i] 是长到几成）。左右两边参差、各往外出 10 到 30；下沿冰溜子长短差到 3 倍；
+  // 里面刻几条长裂、带短岔（暗的一道、旁边亮的一道）；上白下透（0.85 到 0.4），盖着还看得见墙。
+  // 颜色从色卡取：glow 往 lamp 那边调（夜里偏青，是全场最亮的一块）。每段的样子（两边、冰溜子、裂纹）只算一次，每帧按长到几成截
   iceOnWall(ctx, L, now) {
-    const T = Stage.TOP + 14, G = Stage.GROUND;
+    const T = Stage.TOP + 14, G = Stage.GROUND, full = G - T, DRIP = 66;
+    const shapes = this._ice || (this._ice = Stage.P.segs.map((s, i) => {
+      let seed = 41 + i * 977; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const side = () => { const out = []; for (let d = 0; d < full; d += 34 + rnd() * 40) out.push([d, 10 + rnd() * 20]); out.push([full, 10 + rnd() * 20]); return out; };
+      const w = s.x1 - s.x0, n = Math.round(w / 22), drips = [], cracks = [];
+      for (let j = 0; j <= n; j++) if (rnd() > 0.18) drips.push({ u: U.clamp((j + (rnd() - 0.5) * 0.6) / n, 0, 1), l: 22 + rnd() * 44, hw: 4 + rnd() * 5, dy: (rnd() - 0.5) * 24 });
+      const nc = 3 + (i % 2);
+      for (let c = 0; c < nc; c++) {
+        let x = w * (0.1 + 0.8 * (c + 0.2 + rnd() * 0.6) / nc), d = 12 + rnd() * full * 0.45;
+        const ang = (rnd() - 0.5) * 1.1, line = [[x, d]], steps = 3 + Math.floor(rnd() * 3);
+        for (let q = 0; q < steps; q++) {
+          const a = ang + (rnd() - 0.5) * 0.9, len = 36 + rnd() * 48;
+          x += Math.sin(a) * len; d += Math.cos(a) * len;
+          line.push([x, d]);
+          if (rnd() < 0.6) { const b = a + (rnd() < 0.5 ? -1 : 1) * (0.7 + rnd() * 0.6), bl = 12 + rnd() * 22; cracks.push([[x, d], [x + Math.sin(b) * bl, d + Math.cos(b) * bl]]); }
+        }
+        cracks.push(line);
+      }
+      return { left: side(), right: side(), drips, cracks };
+    }));
+    const edgeAt = (side, d) => {
+      for (let j = 1; j < side.length; j++) if (side[j][0] >= d) { const a = side[j - 1], b = side[j]; return U.lerp(a[1], b[1], (d - a[0]) / ((b[0] - a[0]) || 1)); }
+      return side[side.length - 1][1];
+    };
     Stage.P.segs.forEach((s, i) => {
       const k = U.clamp(Stage.ice[i] || 0, 0, 1);
-      if (k <= 0.005) return;
-      const len = (G - T) * k;
-      const g = ctx.createLinearGradient(0, T, 0, T + len);
-      g.addColorStop(0, 'rgba(226,240,250,0.82)'); g.addColorStop(1, 'rgba(196,222,240,0.55)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.moveTo(s.x0, T); ctx.lineTo(s.x1, T);
-      const n = Math.max(4, Math.round((s.x1 - s.x0) / 26));
-      for (let j = n; j >= 0; j--) {                        // 下沿一串冰溜子，长短不一
-        const x = U.lerp(s.x0, s.x1, j / n), d = ((j * 37) % 11) / 11;
-        ctx.lineTo(x, T + len * (0.86 + 0.14 * d) + (j % 2 ? 18 : 0) * k);
-      }
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2;
+      if (k <= 0.005 || !shapes[i]) return;
+      const S = shapes[i], body = (full - DRIP) * k, by = T + body, w = s.x1 - s.x0;
       ctx.beginPath();
-      for (let j = 0; j < 5; j++) { const x = U.lerp(s.x0 + 20, s.x1 - 20, j / 4); ctx.moveTo(x, T + 10); ctx.lineTo(x + 8, T + len * 0.7); }
-      ctx.stroke();
+      ctx.moveTo(s.x0 - S.left[0][1], T);
+      for (const [d, o] of S.left) if (d > 0 && d < body) ctx.lineTo(s.x0 - o, T + d);
+      ctx.lineTo(s.x0 - edgeAt(S.left, body), by);
+      const dk = 0.45 + 0.55 * k;                          // 冰溜子先长出来：刚泼上去下沿就挂着几根
+      for (const dr of S.drips) {                          // 下沿的冰溜子
+        const x = s.x0 + dr.u * w, yb = by + dr.dy * k;
+        ctx.lineTo(x - dr.hw, yb); ctx.lineTo(x, yb + dr.l * dk); ctx.lineTo(x + dr.hw, yb);
+      }
+      ctx.lineTo(s.x1 + edgeAt(S.right, body), by);
+      for (let j = S.right.length - 1; j >= 0; j--) { const [d, o] = S.right[j]; if (d > 0 && d < body) ctx.lineTo(s.x1 + o, T + d); }
+      ctx.lineTo(s.x1 + S.right[0][1], T);
+      ctx.closePath();
+      const g = ctx.createLinearGradient(0, T, 0, by + DRIP * k);
+      g.addColorStop(0, Stage.mix('glow', 'lamp', 0.7, 0.85)); g.addColorStop(1, Stage.mix('glow', 'lamp', 0.7, 0.4));
+      ctx.fillStyle = g; ctx.fill();
+      ctx.lineJoin = 'round'; ctx.strokeStyle = Stage.mix('wallLine', 'lamp', 0.45, 0.35); ctx.lineWidth = 2; ctx.stroke();
+      ctx.save(); ctx.clip();                              // 冰裂纹只在冰里
+      ctx.lineCap = 'round';
+      const crack = dx => { ctx.beginPath(); for (const c of S.cracks) c.forEach(([px, d], j) => (j ? ctx.lineTo(s.x0 + px + dx, T + d) : ctx.moveTo(s.x0 + px + dx, T + d))); ctx.stroke(); };
+      ctx.strokeStyle = Stage.mix('wallLine', 'wall', 0.3, 0.42); ctx.lineWidth = 1.8; crack(0);
+      ctx.strokeStyle = Stage.rgba('glow', 0.75); ctx.lineWidth = 1; crack(1.6);
+      ctx.restore();
     });
   },
-  merlons(ctx, L) {
-    const T = Stage.TOP, h = 0.42 * Stage.H, w = 52, gap = 34;
-    ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.5;
-    let i = 0;
-    for (let x = 830; x < Stage.WORLD + 60; x += w + gap, i++) {
-      const broken = (i * 7) % 13 === 5, hh = broken ? h * 0.72 : h + ((i * 5) % 3) * 2;   // 有一两个残缺的，不是一排一模一样
-      const front = Math.abs(x + w / 2 - Stage.P.front.x) < 44;                                // 罗通站的那个垛口，高一点
-      const H2 = front ? hh + 14 : hh;
-      ctx.fillStyle = L.wall;
-      ctx.beginPath(); ctx.rect(x, T - H2, w, H2); ctx.fill(); ctx.stroke();
-      if (!broken) { ctx.fillStyle = Stage.rgba('glow', 0.75); ctx.fillRect(x + w / 2 - 5, T - H2 * 0.62, 10, 22); }   // 射孔（镂空透光）
-    }
+  // ---- 垛口（Q1 12-19 照《三层总方案》第五节第 3 条改）：宽 44~62、高 0.36~0.44H、间隔 28~44，各不相同；
+  // 射孔三四个里刻一个，高低不一；隔一阵一个缺角、偶尔一个塌了半截的；不透明度 0.85，后面的山透一点。
+  // 罗通站的那个（正对 Stage.P.front）高一点。画在城头上的人后面，不挡人。形状开始时算一次（存在 _brick 里）。
+  merlonShapes() {
+    const A = this.brick();
+    if (A.merl) return A.merl;
+    const T = Stage.TOP, H = Stage.H, F = Stage.P.front.x, X1 = Stage.WORLD + 60;
+    let seed = 23; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const list = [{ x: F - 27, w: 54, h: 0.44 * H + 14, front: true }];            // 罗通那个，从它往两边排
+    for (let x = F + 27 + 28 + rnd() * 16; x < X1;) { const w = 44 + rnd() * 18; list.push({ x, w, h: (0.36 + rnd() * 0.08) * H }); x += w + 28 + rnd() * 16; }
+    for (let e = F - 27 - 28 - rnd() * 16; ;) { const w = 44 + rnd() * 18; if (e - w < 822) break; list.push({ x: e - w, w, h: (0.36 + rnd() * 0.08) * H }); e -= w + 28 + rnd() * 16; }
+    list.sort((a, b) => a.x - b.x);
+    const body = new Path2D(), holes = new Path2D(), cuts = new Path2D();
+    let nextHole = 1 + Math.floor(rnd() * 3);
+    list.forEach((m, i) => {
+      const x0 = m.x, x1 = m.x + m.w, b = T + 1;
+      let y0 = T - m.h;
+      const broken = !m.front && rnd() < 0.08, chip = !m.front && !broken && rnd() < 0.14;
+      if (broken) {                                                                // 塌了半截：顶上参差
+        y0 = T - m.h * 0.68;
+        body.moveTo(x0, b); body.lineTo(x0, y0 + 6); body.lineTo(x0 + m.w * 0.3, y0 - 4); body.lineTo(x0 + m.w * 0.55, y0 + 8);
+        body.lineTo(x0 + m.w * 0.8, y0 + 1); body.lineTo(x1, y0 + 10); body.lineTo(x1, b); body.closePath();
+      } else if (chip) {                                                           // 缺一个角
+        const cw = 6 + rnd() * 6, chh = 8 + rnd() * 6, left = rnd() < 0.5;
+        body.moveTo(x0, b);
+        if (left) { body.lineTo(x0, y0 + chh); body.lineTo(x0 + cw * 0.4, y0 + chh * 0.5); body.lineTo(x0 + cw, y0); body.lineTo(x1, y0); }
+        else { body.lineTo(x0, y0); body.lineTo(x1 - cw, y0); body.lineTo(x1 - cw * 0.4, y0 + chh * 0.5); body.lineTo(x1, y0 + chh); }
+        body.lineTo(x1, b); body.closePath();
+      } else body.rect(x0, y0, m.w, b - y0);
+      if (!broken && --nextHole <= 0) {                                            // 射孔：上头圆，刻透
+        nextHole = 3 + Math.floor(rnd() * 2);
+        const hw = 4 + rnd() * 1.6, hh = 14 + rnd() * 7, cx = (x0 + x1) / 2 + (rnd() - 0.5) * 6, cy = T - m.h * (0.42 + rnd() * 0.22);
+        holes.moveTo(cx - hw, cy + hh / 2); holes.lineTo(cx - hw, cy - hh / 2 + hw); holes.arc(cx, cy - hh / 2 + hw, hw, Math.PI, 0); holes.lineTo(cx + hw, cy + hh / 2); holes.closePath();
+      }
+      if (!broken && rnd() < 0.3) {                                                // 三个里大约一个，边里刻一道细槽（断开，不碰角）
+        cuts.moveTo(x0 + 6, y0 + 12); cuts.lineTo(x0 + 6, T - 12);
+        cuts.moveTo(x0 + 12, y0 + 6); cuts.lineTo(x1 - 12, y0 + 6);
+      }
+    });
+    return (A.merl = { body, holes, cuts });
   },
+  merlons(ctx, L) {
+    const M = this.merlonShapes(), cut = this.cutAlpha();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.fillStyle = Stage.rgba('wall', 0.85); ctx.fill(M.body);
+    ctx.fillStyle = Stage.rgba('glow', cut); ctx.fill(M.holes);
+    ctx.strokeStyle = Stage.rgba('glow', cut * 0.8); ctx.lineWidth = 1.8; ctx.stroke(M.cuts);
+    ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.5; ctx.stroke(M.body);
+  },
+  // ---- 井（城头右端，汲水处）：石头井台，上面一架辘轳。颜色从色卡取（木头 = 阴面的色压深一点）----
+  // 辘轳照王祯《农书》（1313，旁证；居庸关有没有井、有没有辘轳查不到）：“井上立架置軸，貫以長轂，其頂嵌以曲木”——
+  // 井口立两根柱子，柱顶的叉口托着一根轴，轴上套一个长筒，筒头一根弯的木柄；绳子缠在筒上，垂到井里。
   well(ctx, L) {
-    const { x, y } = Stage.P.well;
-    ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.5;
-    ctx.fillStyle = L.wallDark;
-    ctx.beginPath(); ctx.rect(x - 64, y - 62, 128, 62); ctx.fill(); ctx.stroke();             // 井台
-    ctx.fillStyle = Stage.rgba('glow', 0.5);
-    for (let i = 0; i < 4; i++) ctx.fillRect(x - 50 + i * 30, y - 44, 14, 8);
-    ctx.strokeStyle = 'rgba(110,72,40,0.95)'; ctx.lineWidth = 8;                             // 辘轳架
-    ctx.beginPath(); ctx.moveTo(x - 54, y - 62); ctx.lineTo(x - 50, y - 170); ctx.moveTo(x + 54, y - 62); ctx.lineTo(x + 50, y - 170); ctx.stroke();
-    ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(x - 58, y - 160); ctx.lineTo(x + 58, y - 160); ctx.stroke();
-    ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + 58, y - 160); ctx.lineTo(x + 84, y - 140); ctx.lineTo(x + 96, y - 150); ctx.stroke();
-    ctx.lineWidth = 1.6; ctx.strokeStyle = L.ink; ctx.beginPath(); ctx.moveTo(x, y - 156); ctx.lineTo(x, y - 70); ctx.stroke();
+    const { x, y } = Stage.P.well, S = Stage, cut = this.cutAlpha();
+    const wood = S.mix('wallDark', 'ink', 0.42, 0.95), rope = S.mix('ground', 'wallDark', 0.5, 0.95);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2;                                         // 绳子：从筒上垂到井里
+    ctx.beginPath(); ctx.moveTo(x - 4, y - 151); ctx.lineTo(x - 4, y - 60); ctx.stroke();
+    ctx.fillStyle = wood; ctx.lineWidth = 2.2;                                               // 两根立柱：下粗上细，顶上一个叉口
+    for (const s of [-1, 1]) {
+      const cx = x + s * 54;
+      ctx.beginPath(); ctx.moveTo(cx - 7, y - 58); ctx.lineTo(cx + 7, y - 58); ctx.lineTo(cx + 5, y - 178); ctx.lineTo(cx + 1.6, y - 166);
+      ctx.lineTo(cx - 1.6, y - 166); ctx.lineTo(cx - 5, y - 178); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.lineWidth = 4.6; ctx.beginPath(); ctx.moveTo(x - 62, y - 163); ctx.lineTo(x + 66, y - 163); ctx.stroke();   // 轴
+    ctx.lineWidth = 2.2; ctx.beginPath();                                                    // 长筒
+    ctx.moveTo(x - 42, y - 174); ctx.lineTo(x + 42, y - 174); ctx.quadraticCurveTo(x + 47, y - 163, x + 42, y - 152);
+    ctx.lineTo(x - 42, y - 152); ctx.quadraticCurveTo(x - 47, y - 163, x - 42, y - 174); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = rope; ctx.fillRect(x - 27, y - 172, 50, 18);                            // 缠在筒上的绳
+    ctx.lineWidth = 1.1; ctx.beginPath();
+    for (let i = 0; i < 9; i++) { const xx = x - 26 + i * 5.6; ctx.moveTo(xx, y - 172); ctx.lineTo(xx + 4, y - 154); }
+    ctx.stroke();
+    ctx.lineWidth = 8.4; ctx.beginPath(); ctx.moveTo(x + 64, y - 163); ctx.lineTo(x + 86, y - 142); ctx.lineTo(x + 97, y - 153); ctx.stroke();   // 曲柄
+    ctx.strokeStyle = wood; ctx.lineWidth = 5.6; ctx.stroke();
+    ctx.strokeStyle = S.rgba('glow', cut * 0.6); ctx.lineWidth = 1.4; ctx.beginPath();     // 木纹：刻透的细槽，断开
+    for (const s of [-1, 1]) { const cx = x + s * 54 - 0.5; ctx.moveTo(cx, y - 72); ctx.lineTo(cx, y - 108); ctx.moveTo(cx + 0.4, y - 116); ctx.lineTo(cx + 0.6, y - 150); }
+    ctx.moveTo(x - 38, y - 158); ctx.lineTo(x - 31, y - 158); ctx.moveTo(x + 31, y - 168); ctx.lineTo(x + 38, y - 168);
+    ctx.stroke();
+    // 井台：上面一圈井沿、下面井身，石头的；石缝刻透
+    ctx.fillStyle = S.rgba('wallDark', 0.94); ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(x - 62, y - 50); ctx.lineTo(x + 62, y - 50); ctx.lineTo(x + 59, y); ctx.lineTo(x - 59, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = S.mix('wallDark', 'ink', 0.18, 0.95);
+    ctx.beginPath(); ctx.rect(x - 70, y - 63, 140, 13); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = S.rgba('glow', cut); ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(x - 64, y - 56.5); ctx.lineTo(x - 14, y - 56.5); ctx.moveTo(x - 7, y - 56.5); ctx.lineTo(x + 30, y - 56.5); ctx.moveTo(x + 37, y - 56.5); ctx.lineTo(x + 64, y - 56.5);
+    ctx.moveTo(x - 22, y - 45); ctx.lineTo(x - 22, y - 29); ctx.moveTo(x + 26, y - 45); ctx.lineTo(x + 26, y - 29);
+    ctx.moveTo(x - 54, y - 25); ctx.lineTo(x - 4, y - 25); ctx.moveTo(x + 4, y - 25); ctx.lineTo(x + 52, y - 25);
+    ctx.moveTo(x - 36, y - 20); ctx.lineTo(x - 36, y - 5); ctx.moveTo(x + 8, y - 20); ctx.lineTo(x + 8, y - 5);
+    ctx.stroke();
   },
   TORCH_X: [1010, 1240, 1430, 1660, 1930, 2150, 2390, 2600],
   torchesDraw(ctx, L, now) {
@@ -759,69 +995,139 @@ const SET = {
       ctx.beginPath(); ctx.ellipse(x, y, 9, 18 * fl, 0, 0, Math.PI * 2); ctx.fill();
     });
   },
+  // 山石的样子（相对 Stage.P.hide 和地面，中景原大）：三块高低错开、有棱角，后面的浅、前面的深；最高 1.3H（挡得住骑马的人），最右到 x 520。
+  // tone = 颜色在 near 和 wallDark 之间取几成；cut = 刻透的皴（几道短线，透 glow）。背景的山石（farRock）用同一个样子缩小
+  ROCKS: [
+    { tone: 0.3, pts: [[-250, 14], [-247, -64], [-241, -128], [-228, -196], [-200, -232], [-174, -262], [-140, -264], [-114, -272],
+      [-92, -244], [-82, -198], [-69, -152], [-63, -82], [-60, 14]],
+      cut: [[[-208, -190], [-178, -150], [-172, -96]], [[-132, -238], [-112, -204]]] },
+    { tone: 0.55, pts: [[-160, 14], [-157, -92], [-150, -186], [-133, -244], [-116, -300], [-90, -332], [-66, -362], [-42, -378],
+      [-26, -390], [-8, -378], [12, -368], [28, -332], [46, -298], [55, -248], [67, -174], [72, -92], [76, 14]],
+      cut: [[[-94, -318], [-62, -270], [-58, -190]], [[-8, -350], [18, -302]], [[30, -232], [44, -172], [40, -112]]] },
+    { tone: 0.8, pts: [[-30, 14], [-28, -52], [-21, -98], [-6, -128], [8, -162], [32, -178], [54, -196], [78, -188], [100, -182],
+      [117, -148], [130, -120], [135, -80], [140, -40], [138, 14]],
+      cut: [[[20, -140], [44, -112], [46, -70]], [[96, -160], [112, -122]]] },
+  ],
+  // 中景的山石和枯树：近处的人从它后面走出来（画在人前面）。枯树在山石后面，细，枝朝右（风从关外来）
   hideRock(ctx, L) {
     const { x } = Stage.P.hide, G = Stage.GROUND;
-    ctx.strokeStyle = Stage.mix('near', 'ink', 0.5, 0.95); ctx.lineCap = 'round';           // 一棵枯树（在山石后面）
-    ctx.lineWidth = 22; ctx.beginPath(); ctx.moveTo(x - 60, G - 80); ctx.quadraticCurveTo(x - 90, G - 330, x - 40, G - 520); ctx.stroke();
-    ctx.lineWidth = 9; ctx.beginPath();
-    ctx.moveTo(x - 76, G - 300); ctx.quadraticCurveTo(x - 160, G - 380, x - 210, G - 400);
-    ctx.moveTo(x - 50, G - 460); ctx.quadraticCurveTo(x + 30, G - 540, x + 90, G - 560);
-    ctx.moveTo(x - 66, G - 380); ctx.quadraticCurveTo(x - 20, G - 420, x + 40, G - 430);
+    ctx.strokeStyle = Stage.mix('near', 'ink', 0.5, 0.95); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(x - 92, G - 220); ctx.quadraticCurveTo(x - 112, G - 390, x - 72, G - 524); ctx.stroke();
+    ctx.lineWidth = 6; ctx.beginPath();
+    ctx.moveTo(x - 102, G - 340); ctx.quadraticCurveTo(x - 30, G - 392, x + 42, G - 402);
+    ctx.moveTo(x - 84, G - 452); ctx.quadraticCurveTo(x - 12, G - 502, x + 72, G - 522);
+    ctx.moveTo(x - 74, G - 512); ctx.quadraticCurveTo(x - 52, G - 560, x - 10, G - 584);
     ctx.stroke();
-    ctx.fillStyle = Stage.mix('near', 'ink', 0.18, 0.97);                                    // 山石：要高过一个人
-    ctx.beginPath();
-    ctx.moveTo(x - 200, G + 16); ctx.quadraticCurveTo(x - 210, G - 210, x - 120, G - 300); ctx.quadraticCurveTo(x - 40, G - 380, x + 60, G - 330);
-    ctx.quadraticCurveTo(x + 170, G - 260, x + 190, G - 120); ctx.quadraticCurveTo(x + 200, G - 20, x + 180, G + 16); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = Stage.rgba('ink', 0.35); ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(x - 110, G - 250); ctx.quadraticCurveTo(x - 60, G - 170, x - 70, G - 60); ctx.moveTo(x + 40, G - 300); ctx.quadraticCurveTo(x + 100, G - 200, x + 90, G - 90); ctx.stroke();
-    ctx.fillStyle = Stage.rgba('glow', 0.4);                                                 // 刻几处透光的小纹
-    for (const [dx, dy] of [[-130, -200], [-20, -280], [110, -170], [60, -80]]) { ctx.beginPath(); ctx.ellipse(x + dx, G + dy, 9, 4, 0.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.lineWidth = 3; ctx.beginPath();
+    ctx.moveTo(x + 6, G - 397); ctx.lineTo(x + 50, G - 432); ctx.moveTo(x + 28, G - 512); ctx.lineTo(x + 82, G - 550);
+    ctx.moveTo(x - 106, G - 300); ctx.lineTo(x - 140, G - 320);
+    ctx.stroke();
+    for (const r of this.ROCKS) {
+      ctx.beginPath();
+      r.pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px, G + py) : ctx.moveTo(x + px, G + py)));
+      ctx.closePath();
+      ctx.fillStyle = Stage.mix('near', 'wallDark', r.tone, 0.97); ctx.fill();
+      ctx.strokeStyle = Stage.rgba('wallLine', 0.75); ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.strokeStyle = Stage.rgba('glow', 0.5); ctx.beginPath();
+      for (const c of r.cut) c.forEach(([px, py], i) => (i ? ctx.lineTo(x + px, G + py) : ctx.moveTo(x + px, G + py)));
+      ctx.stroke();
+    }
   },
 
-  // ---------------- 前景：离幕布远、靠近灯的大片影子。大、边缘虚、淡，只压边角 ----------------
+  // ---------------- 前景：离幕布远、靠近灯的大片影子。深而虚，只压边带：上边不过 y=95（关外那一侧的枯枝可以垂到 320），
+  // 下边都在 y 950 以下；一屏最多三件。x = 这一件在前景层里的左边，y = 上边，w、h = 多大（屏幕像素，一件 1.5H 到 2.5H）----------------
   FG: [
-    { kind: 'branch', x: -40, y: -20 }, { kind: 'jvma', x: 760, y: 1080 }, { kind: 'flag', x: 1990, y: 0 },
-    { kind: 'jvma', x: 2280, y: 1080 }, { kind: 'corner', x: 2760, y: 1080 }, { kind: 'branch2', x: 2960, y: -30 },
+    { kind: 'branch', x: -40, y: -30, w: 720, h: 360 },     // 枯枝：左上，关外那一侧，枝朝右
+    { kind: 'jvma', x: 220, y: 870, w: 640, h: 260 },       // 拒马：左下，一根横木上六根长短、斜度不一的尖木
+    { kind: 'flag', x: 1560, y: -40, w: 640, h: 150 },      // 旗：贴着上沿一条，长 1.8H，燕尾朝右
+    { kind: 'corner', x: 2760, y: 900, w: 760, h: 240 },    // 近处垛口一角：从右下斜着切进来
   ],
-  fgSprite(kind) {
-    this._fg = this._fg || {};
-    if (this._fg[kind]) return this._fg[kind];
-    const c = document.createElement('canvas'); c.width = 640; c.height = 560;
-    const o = c.getContext('2d');
-    o.filter = 'blur(7px)';                       // 只在这里画一次（存成小图），每帧不再模糊
-    o.fillStyle = '#000'; o.strokeStyle = '#000'; o.lineCap = 'round'; o.lineJoin = 'round';
-    o.translate(40, 40);
-    if (kind === 'branch' || kind === 'branch2') {
-      o.lineWidth = 30; o.beginPath(); o.moveTo(0, 0); o.quadraticCurveTo(200, 70, 400, 120); o.stroke();
-      o.lineWidth = 14; o.beginPath(); o.moveTo(160, 52); o.quadraticCurveTo(220, 160, 210, 260); o.moveTo(300, 92); o.quadraticCurveTo(400, 60, 520, 70); o.moveTo(380, 116); o.quadraticCurveTo(420, 200, 470, 250); o.stroke();
-      o.lineWidth = 6; o.beginPath(); o.moveTo(210, 200); o.lineTo(260, 250); o.moveTo(470, 66); o.lineTo(540, 20); o.stroke();
-    } else if (kind === 'jvma') {                 // 拒马
-      o.lineWidth = 22;
-      o.beginPath(); o.moveTo(0, 470); o.lineTo(520, 400); o.stroke();
-      o.lineWidth = 16; o.beginPath();
-      for (let i = 0; i < 4; i++) { const x = 60 + i * 130; o.moveTo(x - 80, 480); o.lineTo(x + 70, 250); o.moveTo(x + 80, 480); o.lineTo(x - 50, 260); }
-      o.stroke();
-    } else if (kind === 'flag') {                 // 一面旗：只从上边垂下来一角，不挡戏
-      o.lineWidth = 12; o.beginPath(); o.moveTo(80, -40); o.lineTo(80, 250); o.stroke();
-      o.beginPath(); o.moveTo(80, -10); o.quadraticCurveTo(210, -20, 300, 10); o.quadraticCurveTo(262, 80, 312, 150); o.quadraticCurveTo(200, 132, 80, 150); o.closePath(); o.fill();
-    } else if (kind === 'corner') {               // 近处一角垛口
-      o.fillRect(60, 220, 600, 400); o.fillRect(140, 120, 120, 140); o.fillRect(380, 120, 120, 140);
+  FG_PAD: 42, FG_SOFT: 14,
+  // 一件前景的小图：用这一档光的 fgInk 上色，四档光各存一张。虚边照 puppet.js 影子那层的办法：先画在 1/4 大的纸上，
+  // 再缩到 1/14，贴的时候放大回去，边自然虚出约 0.1H。不用 ctx.filter（有的浏览器不认，不认就成了硬边黑块）
+  fgSprite(kind, light) {
+    const box = this._fg || (this._fg = {}), key = kind + '|' + light;
+    if (box[key]) return box[key];
+    const f = this.FG.find(g => g.kind === kind), P = this.FG_PAD, S = this.FG_SOFT;
+    const v = (Stage.PALETTE[light] || Stage.PALETTE.day).fgInk, col = 'rgb(' + v[0] + ',' + v[1] + ',' + v[2] + ')';
+    const A = document.createElement('canvas'); A.width = Math.ceil((f.w + 2 * P) / 4); A.height = Math.ceil((f.h + 2 * P) / 4);
+    const o = A.getContext('2d');
+    o.scale(0.25, 0.25); o.translate(P, P);
+    o.fillStyle = col; o.strokeStyle = col; o.lineCap = 'round'; o.lineJoin = 'round';
+    const stroke = (w, p) => { o.lineWidth = w; o.beginPath(); o.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 4) o.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]); o.stroke(); };
+    const poly = p => { o.beginPath(); p.forEach(([x, y], i) => (i ? o.lineTo(x, y) : o.moveTo(x, y))); o.closePath(); o.fill(); };
+    if (kind === 'branch') {          // 从左上角外面伸进来，越往右越细；几根小枝朝右、往下垂
+      stroke(36, [-30, 40, 200, 70, 430, 150]);
+      stroke(22, [430, 150, 540, 186, 660, 182]);
+      stroke(16, [170, 66, 250, 130, 320, 228]);
+      stroke(10, [320, 228, 360, 280, 420, 306]);
+      stroke(14, [340, 120, 440, 92, 560, 96]);
+      stroke(9, [560, 96, 620, 90, 700, 66]);
+      stroke(9, [520, 172, 560, 240, 612, 290]);
+      stroke(7, [250, 150, 270, 176, 310, 180]);
+    } else if (kind === 'jvma') {     // 一根横木贴着下沿；六根尖木插在上面，长短、斜度都不一样
+      stroke(34, [10, 206, 320, 196, 630, 184]);
+      for (const [bx, ang, tip, w] of [[60, -0.62, 104, 40], [150, 0.4, 132, 32], [250, -0.25, 90, 44], [350, 0.62, 140, 32], [450, -0.48, 96, 40], [560, 0.22, 122, 36]]) {
+        const by = U.lerp(206, 184, bx / 640) + 40, len = (by - tip) / Math.cos(ang);
+        const tx = bx + Math.sin(ang) * len, nx = Math.cos(ang) * w / 2, ny = Math.sin(ang) * w / 2;
+        poly([[bx - nx, by - ny], [tx, tip], [bx + nx, by + ny]]);
+      }
+    } else if (kind === 'flag') {     // 杆从上沿外面下来；旗面朝右飘，燕尾
+      stroke(12, [40, -40, 42, 40, 44, 118]);
+      o.beginPath();
+      o.moveTo(44, 14); o.quadraticCurveTo(200, 2, 340, 22); o.quadraticCurveTo(470, 38, 600, 40);
+      o.lineTo(500, 74); o.lineTo(588, 110);
+      o.quadraticCurveTo(460, 98, 340, 104); o.quadraticCurveTo(190, 114, 44, 100);
+      o.closePath(); o.fill();
+    } else if (kind === 'corner') {   // 近处垛口的一角：顶边从左下往右上斜，中间一个缺口
+      poly([[0, 250], [0, 232], [250, 176], [262, 124], [448, 84], [456, 136], [560, 114], [570, 62], [760, 56], [760, 250]]);
     }
-    return (this._fg[kind] = c);
+    const B = document.createElement('canvas'); B.width = Math.ceil((f.w + 2 * P) / S); B.height = Math.ceil((f.h + 2 * P) / S);
+    const b = B.getContext('2d'); b.imageSmoothingEnabled = true; b.imageSmoothingQuality = 'high';
+    b.drawImage(A, 0, 0, B.width, B.height);
+    return (box[key] = B);
   },
+  // 前景每帧：贴小图（放大回原大），不透明度照色卡 fgAlpha。换光时新旧两档的小图交叠着过；旗和枯枝朝右轻轻摆（风从关外来）
   foreground(ctx, L, now) {
-    ctx.globalAlpha = Stage.L.fgAlpha;
+    const st = this._fgLight || (this._fgLight = { cur: Stage.lightName, prev: null });
+    if (st.cur !== Stage.lightName) { st.prev = st.cur; st.cur = Stage.lightName; }
+    const fade = Stage._fade, k = (fade && st.prev) ? U.ease(U.clamp(fade.t / fade.dur, 0, 1)) : 1;
+    if (k >= 1) st.prev = null;
+    const base = ctx.globalAlpha * Stage.L.fgAlpha, P = this.FG_PAD, left = Stage.cam.x * Stage.PAR.fg;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     for (const f of this.FG) {
-      const img = this.fgSprite(f.kind);
-      const sway = (f.kind === 'flag') ? Math.sin(now * 1.3) * 6 : (f.kind.startsWith('branch') ? Math.sin(now * 0.7) * 3 : 0);
-      if (f.kind === 'jvma' || f.kind === 'corner') ctx.drawImage(img, f.x, f.y - 420, 640, 560);
-      else if (f.kind === 'branch2') { ctx.save(); ctx.translate(f.x + 640, f.y + sway); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, 640, 560); ctx.restore(); }
-      else ctx.drawImage(img, f.x, f.y + sway, 640, 560);
+      if (f.x + f.w + P < left || f.x - P > left + Stage.W) continue;          // 不在屏幕里的不画
+      const sw = f.kind === 'flag' ? Math.sin(now * 1.3) : f.kind === 'branch' ? Math.sin(now * 0.7) : 0;
+      const dx = (sw + 1) * (f.kind === 'flag' ? 4 : 3), dy = sw * (f.kind === 'flag' ? 2 : 1.5);
+      for (const [name, a] of (st.prev ? [[st.prev, 1 - k], [st.cur, k]] : [[st.cur, 1]])) {
+        if (a <= 0.004) continue;
+        ctx.globalAlpha = base * a;
+        ctx.drawImage(this.fgSprite(f.kind, name), f.x - P + dx, f.y - P + dy, f.w + 2 * P, f.h + 2 * P);
+      }
     }
-    ctx.globalAlpha = 1;
   },
 
-  // ---------------- 灯：四边暗下去（画一次存起来） ----------------
+  // ---------------- 灯 ----------------
+  // 灯晕：一盏灯照在幕上的那团亮，中心在 Stage.LAMP（屏幕坐标，不跟镜头走）。色卡的 lamp × lampA，中心最亮，往外横向 4.2H、
+  // 纵向 3.4H 淡没：白天像雾里的日头，黄昏像落日，夜里像月晕，不另画太阳月亮。一张 256 的小图存圆形渐变，lamp 的颜色变了才重画；
+  // 每帧只贴一次：在背景里（层内次序 -55，山和路之后、营火和远处小人之前），开头背景还没立起来时 Stage.draw 先在幕布上贴一次
+  lampPool(ctx, cx, cy) {
+    const key = Stage.Lc.lamp + '|' + (typeof Puppet !== 'undefined' ? Puppet.gen : 0);
+    if (!this._pool || this._poolKey !== key) {
+      const c = this._pool || (this._pool = document.createElement('canvas'));
+      c.width = c.height = 256;
+      const o = c.getContext('2d'), v = Stage.L.lamp, rgb = (v[0] | 0) + ',' + (v[1] | 0) + ',' + (v[2] | 0);
+      const g = o.createRadialGradient(128, 128, 0, 128, 128, 128);
+      for (const [t, a] of [[0, 1], [0.15, 0.9], [0.45, 0.42], [0.75, 0.12], [1, 0]]) g.addColorStop(t, 'rgba(' + rgb + ',' + a + ')');
+      o.fillStyle = g; o.fillRect(0, 0, 256, 256);
+      this._poolKey = key;
+    }
+    const rx = 4.2 * Stage.H, ry = 3.4 * Stage.H, a = ctx.globalAlpha;
+    ctx.globalAlpha = a * Stage.L.lampA;
+    ctx.drawImage(this._pool, cx - rx, cy - ry, rx * 2, ry * 2);
+    ctx.globalAlpha = a;
+  },
+  // 四边暗下去（画一次存起来）
   vignette() {
     if (this._vig) return this._vig;
     const c = document.createElement('canvas'); c.width = 480; c.height = 270;
@@ -832,14 +1138,18 @@ const SET = {
     o.fillStyle = g; o.fillRect(0, 0, 480, 270);
     return (this._vig = c);
   },
-  spotMask() {
-    if (this._spot) return this._spot;
+  // 亮相的压暗（画一次存起来，按 8 倍画到屏幕上）：中间一圈亮、往外暗下去。
+  // night = 夜里用的那张：亮的一圈半径约 150 像素，约 460 像素外就全暗（白天那张是 145 到 720，暗得慢）
+  spotMask(night) {
+    const box = this._spot || (this._spot = {}), key = night ? 'night' : 'day';
+    if (box[key]) return box[key];
     const c = document.createElement('canvas'); c.width = 480; c.height = 270;
     const o = c.getContext('2d');
-    const g = o.createRadialGradient(240, 135, 18, 240, 135, 90);
-    g.addColorStop(0, 'rgba(10,6,4,0)'); g.addColorStop(1, 'rgba(10,6,4,1)');
+    const g = night ? o.createRadialGradient(240, 135, 19, 240, 135, 58) : o.createRadialGradient(240, 135, 18, 240, 135, 90);
+    const ink = night ? '6,6,14' : '10,6,4';
+    g.addColorStop(0, 'rgba(' + ink + ',0)'); g.addColorStop(1, 'rgba(' + ink + ',1)');
     o.fillStyle = g; o.fillRect(0, 0, 480, 270);
-    return (this._spot = c);
+    return (box[key] = c);
   },
   glowSprite() {
     if (this._glow) return this._glow;
@@ -853,40 +1163,63 @@ const SET = {
 };
 
 // =============================================================
-// 雪：三层都下，近的大而快，远的小而慢（Stage.snow 是多大）
+// 雪：三层都下，同一个颜色（glow），都往右斜（风从关外来，wind = 横着走的速度是往下的几成）。
+// 远的小而慢（1 到 2 像素），中景 2 到 4，前景是 14 到 26 的虚片、快，一屏最多 10 片（Stage.snow 是多大）。
+// 前景的雪片贴一张虚的小圆（画一次存起来，glow 变了才重画），不画一圈圈的靶心
 // =============================================================
 const Snow = {
   flakes: null,
-  SPEC: { bg: { n: 70, r: [1.2, 2.2], v: [18, 32], a: 0.55 }, mid: { n: 46, r: [2.2, 3.6], v: [46, 74], a: 0.7 }, fg: { n: 14, r: [6, 10], v: [110, 160], a: 0.42 } },
+  SPEC: {
+    bg: { n: 70, r: [1, 2], v: [16, 28], wind: 0.35, a: 0.55 },
+    mid: { n: 46, r: [2, 4], v: [44, 70], wind: 0.4, a: 0.7 },
+    fg: { n: 18, max: 10, r: [14, 26], v: [150, 220], wind: 0.45, a: 0.5 },
+  },
+  WRAP: 2000,                       // 雪片横着在 -40 到 1960 之间绕（大雪片出了右边再从左边进来，不在边上一下子没了）
   build() {
     let s = 11; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     this.flakes = {};
     for (const l in this.SPEC) {
       const S = this.SPEC[l];
-      this.flakes[l] = Array.from({ length: S.n }, () => ({ x: rnd() * 1920, y: rnd() * 1080, r: U.lerp(S.r[0], S.r[1], rnd()), v: U.lerp(S.v[0], S.v[1], rnd()), ph: rnd() * 6.28 }));
+      this.flakes[l] = Array.from({ length: S.n }, () => ({ x: rnd() * this.WRAP, y: rnd() * 1080, r: U.lerp(S.r[0], S.r[1], rnd()), v: U.lerp(S.v[0], S.v[1], rnd()), ph: rnd() * 6.28 }));
     }
   },
   update(dt) {
     if (!this.flakes) return;
-    for (const l in this.flakes) for (const f of this.flakes[l]) {
-      f.y += f.v * dt; f.ph += dt;
-      if (f.y > 1090) f.y = -10;
+    for (const l in this.flakes) {
+      const S = this.SPEC[l];
+      for (const f of this.flakes[l]) {
+        f.y += f.v * dt; f.x += f.v * S.wind * dt; f.ph += dt;
+        if (f.y > 1080 + f.r * 2 + 10) f.y = -f.r * 2 - 10;
+      }
     }
+  },
+  soft() {                          // 前景雪片：一张虚的小圆
+    const key = Stage.Lc.glow + '|' + (typeof Puppet !== 'undefined' ? Puppet.gen : 0);
+    if (this._soft && this._softKey === key) return this._soft;
+    const c = this._soft || (this._soft = document.createElement('canvas'));
+    c.width = c.height = 64;
+    const o = c.getContext('2d'), v = Stage.L.glow, rgb = (v[0] | 0) + ',' + (v[1] | 0) + ',' + (v[2] | 0);
+    const g = o.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(' + rgb + ',0.9)'); g.addColorStop(0.35, 'rgba(' + rgb + ',0.55)'); g.addColorStop(0.7, 'rgba(' + rgb + ',0.16)'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+    o.fillStyle = g; o.fillRect(0, 0, 64, 64);
+    this._softKey = key;
+    return c;
   },
   draw(ctx, l) {
     if (!this.flakes || Stage.snow <= 0.01) return;
-    const S = this.SPEC[l], list = this.flakes[l], off = Stage.cam.x * Stage.PAR[l];
-    const count = Math.round(list.length * Stage.snow);
-    const X = f => ((f.x - off + Math.sin(f.ph * 0.8) * 14) % 1920 + 1920) % 1920;
+    const S = this.SPEC[l], list = this.flakes[l], off = Stage.cam.x * Stage.PAR[l], W = this.WRAP;
+    const count = Math.min(S.max || list.length, Math.round(list.length * Stage.snow));
+    const X = f => ((f.x - off + Math.sin(f.ph * 0.8) * 12) % W + W) % W - 40;
+    if (S.max) {
+      const img = this.soft(), a = ctx.globalAlpha;
+      ctx.globalAlpha = a * S.a;
+      for (let i = 0; i < count; i++) { const f = list[i], x = X(f); ctx.drawImage(img, x - f.r, f.y - f.r, f.r * 2, f.r * 2); }
+      ctx.globalAlpha = a;
+      return;
+    }
     ctx.fillStyle = Stage.rgba('glow', S.a);
     ctx.beginPath();
     for (let i = 0; i < count; i++) { const f = list[i], x = X(f); ctx.moveTo(x + f.r, f.y); ctx.arc(x, f.y, f.r, 0, Math.PI * 2); }
     ctx.fill();
-    if (l === 'fg') {                                       // 近处的大雪片：再叠一圈更大更淡的，当虚边
-      ctx.fillStyle = Stage.rgba('glow', 0.12);
-      ctx.beginPath();
-      for (let i = 0; i < count; i++) { const f = list[i], x = X(f); ctx.moveTo(x + f.r * 2, f.y); ctx.arc(x, f.y, f.r * 2, 0, Math.PI * 2); }
-      ctx.fill();
-    }
   },
 };

@@ -4,7 +4,8 @@
 // 演什么：入夜。背景的营火一处处亮起来，远处一骑立马不动（代表大军）。罗通从门楼边走到城头最前面的垛口，
 //   亮相定住 2.6 秒（别处压暗），一句令“汲水灌城。”
 // 玩家：井边按住 F 汲水 → 提桶走到敌兵冲着的那段墙 → 按 F 泼下去，冰从墙头往下长（几桶结满一段见 NIGHT.buckets）。
-// 敌兵（一个持矛的步兵，扛着草束木板）一趟一趟从背景走到中景，冲一段墙、往上爬：冰挡着爬不上去，结满了站不住，退回背景。
+// 敌兵（一个持矛的步兵，扛着草束木板）一趟一趟从背景走到中景，冲一段墙、往上爬：只爬得上没结冰的那一截，
+//   一摸到冰就脚下一滑、落回地面，往外退几步再回来爬（不会挂在墙面半空）；结满了站不住，退回背景。
 // 第一段墙结满冰时慢放一下，让人看清水变成冰（第二个招牌时刻）。三趟都退了：城上火器响，敌退，Flow.next() 进第七日。
 // 倒计时到 0：Flow.fail 整局重来（剧情设计第 1 节）。要调难易，只改最上面的 NIGHT。
 // =============================================================
@@ -20,6 +21,7 @@ const NIGHT = {
   farSec: 8,                  // 敌兵在背景里走几秒
   walk: 160,                  // 中景里走多快（像素/秒）；退的时候快一倍
   climbSec: 32,               // 墙上一点冰都没有时，从墙脚爬到墙头要几秒（爬上去了会被城上推下来，这一段再来一趟）
+  reel: 150,                  // 摸到冰滑下来以后，往外退几步（像素），再走回墙脚接着爬
   gap: 2,                     // 一趟退进山石以后，隔几秒来下一趟
   slow: [0.35, 1.8],          // 第一段结满冰：慢放（Flow.slow 的两个数）
   slipSay: '水坚，敌兵近不了城。',                  // 旧版原句（《明史》“水坚不得近”）
@@ -74,9 +76,12 @@ const NightScene = {
     this.laojun = this.put('laojun', { x: P.laojun.x, y: Stage.TOP, facing: -1, z: 19 });
     this.rider = this.put('qima', { layer: 'bg', x: P.farRider.x, y: P.farRider.y, scale: P.farRider.s, facing: 1, z: 6, alpha: 0 });
     this.rider.act = 'ride';
+    this.rider.visible = false; this._riderSp = null;   // 立着不动的时候贴存好的小图（drawRider），掉头走时才照常画
+    if (this.rider.inst) { Puppet.snap(this.rider.inst, 'ride'); this._riderSp = this.riderSprite(); }   // 幕还黑着时先画好（第一次画骑马的人要两百来毫秒）
     Stage.ice = this.segs.map(() => 0);
     Stage.campfire = 0;
     this.layers = [
+      Stage.add('bg', { z: 6, draw: (ctx) => this.drawRider(ctx) }),
       Stage.add('mid', { z: 3, draw: (ctx, now, light) => this.drawShine(ctx) }),
       Stage.add('mid', { z: 40, draw: (ctx, now, light) => this.drawFx(ctx, now, light) }),
     ];
@@ -105,7 +110,7 @@ const NightScene = {
     this.shots.forEach(g => { g.t += dt; }); this.shots = this.shots.filter(g => g.t < 2.4);
     const r = this.rider;
     if (this.riderGo) { r.x -= 50 * dt; r.alpha = Math.max(0, r.alpha - dt * 0.35); }
-    else if (this.firesAt >= 0) r.alpha = Math.min(0.75, r.alpha + dt * 0.5);
+    else if (this.firesAt >= 0) r.alpha = Math.min(0.58, r.alpha + dt * 0.4);   // 背景里的人最淡，不到 0.6（签子就不画）
     this.jobs = SceneKit.step(this.jobs);
   },
 
@@ -151,7 +156,7 @@ const NightScene = {
     Sfx.play('drum');
     const spotEnd = this.clock + NIGHT.spotSec;
     yield* SceneKit.wait(this, 0.3);
-    yield* SceneKit.say(NIGHT.order[0], NIGHT.order[1]);
+    yield* SceneKit.say(NIGHT.order[0], NIGHT.order[1], luo);       // 气泡尾巴指着罗通
     yield* SceneKit.until(() => this.clock >= spotEnd);
     luo.act = 'stand';
     this.tong = this.put('tong', { x: Flow.player.x, y: Stage.TOP, z: 22 });   // 守卒手里一只空桶（跟着他的手）
@@ -230,7 +235,9 @@ const NightScene = {
     }
   },
 
-  // ===== 敌兵：far 背景里走近 → hidden 藏在山石后 → near 中景里走到墙脚 → wall 往上爬 → fall 站不住、摔下 → back 退回山石 =====
+  // ===== 敌兵：far 背景里走近 → hidden 藏在山石后 → near 中景里走到墙脚 → wall 往上爬（只爬没结冰的那一截）
+  //   → 摸到冰的下沿：fall 脚下一滑、落回地面 → reel 往外退几步 → return 走回墙脚 → wall 再爬；
+  //   这一段结满了冰（或一点冰没有、爬到顶被城上推下来）：fall 落回地面 → back 退回山石 → gone =====
   enemyStep(dt) {
     const P = Stage.P, wallH = Stage.GROUND - Stage.TOP;
     let e = this.enemy;
@@ -238,7 +245,7 @@ const NightScene = {
       if (!this.playing || this.wave >= NIGHT.waves.length || this.clock < this.nextWave) return;
       const road = Stage.P.road;
       e = this.enemy = { seg: NIGHT.waves[this.wave], state: 'far', t: 0, climb: 0, vy: 0, slipT: 0, beaten: false };
-      this.dress(e, { layer: 'bg', x: road[0].x, y: road[0].y, scale: road[0].s, z: 5, alpha: 0.72 });
+      this.dress(e, { layer: 'bg', x: road[0].x, y: road[0].y, scale: road[0].s, z: 5, alpha: 0.5 });   // 远处的小人 0.5（不带签子）
     }
     const s = this.segs[e.seg];
     if (e.state === 'far') {
@@ -254,19 +261,30 @@ const NightScene = {
         e.a.act = 'spearWalk';
       }
     } else if (e.state === 'wall') {
+      const bare = 1 - s.level;                                               // 冰从上往下长：没结冰的只剩下面这一截
       if (s.level >= 0.999) this.fall(e, true);
+      else if (s.level > 0.02 && e.climb >= bare - 0.004) this.fall(e, false, false);   // 摸到冰的下沿：站不住，滑下来
       else {
-        e.climb = Math.min(e.climb + dt / NIGHT.climbSec, 1 - s.level);     // 冰从上往下长：爬到冰下沿就上不去了
+        e.climb = Math.min(e.climb + dt / NIGHT.climbSec, bare);
         e.a.y = Stage.GROUND - e.climb * wallH;
         if (e.climb >= 0.999) this.fall(e, false);                            // 一点冰都没有，爬上去了：被城上推下来
       }
-    } else if (e.state === 'fall') {
+    } else if (e.state === 'fall') {                                          // 落回地面，脚下一滑站一会儿，再走
       e.vy += 2400 * dt;
       e.a.y = Math.min(Stage.GROUND, e.a.y + e.vy * dt);
       if (e.a.y >= Stage.GROUND && (e.slipT -= dt) <= 0) {
-        e.state = 'back';
+        e.climb = 0;
         e.a.face(-1);
-        e.a.walkTo(P.hide.x - 160, NIGHT.walk * 2, () => { e.state = 'gone'; });
+        if (e.retreat) {
+          e.state = 'back';
+          e.a.walkTo(P.hide.x - 160, NIGHT.walk * 2, () => { e.state = 'gone'; });
+        } else {
+          e.state = 'reel';                                                   // 往外退几步，转回来再走到墙脚
+          e.a.walkTo(e.a.x - NIGHT.reel, NIGHT.walk * 1.2, () => {
+            e.state = 'return'; e.a.act = 'spearWalk';
+            e.a.walkTo((s.x0 + s.x1) / 2, NIGHT.walk, () => { e.state = 'wall'; e.a.act = 'stand'; });
+          });
+        }
       }
     } else if (e.state === 'gone') {
       this.undress(e);
@@ -275,18 +293,20 @@ const NightScene = {
       this.nextWave = this.clock + NIGHT.gap;
       return;
     }
-    // 草束木板：平时扛在肩上；他爬墙时放下来，靠在墙脚
+    // 草束木板：平时扛在肩上；他爬墙时放下来，靠在墙脚（滑下来退几步、再回来爬的时候也留在墙脚）
     if (e.p) {
-      const climbing = e.state === 'wall' || e.state === 'fall';
+      const climbing = e.state === 'wall' || e.state === 'fall' || e.state === 'reel' || e.state === 'return';
       if (climbing && e.p.holder) { e.p.holder = null; e.p.x = e.a.x - 0.3 * Stage.H; e.p.y = Stage.GROUND; e.p.facing = 1; }
       else if (!climbing && !e.p.holder) e.p.holder = e.a;
       e.p.alpha = e.a.alpha;
     }
   },
 
-  // 站不住、摔下来。beaten = 是冰挡住的（这一趟算打退了，wave 往下数；三趟都退了，script 就进火器）
-  fall(e, beaten) {
-    e.state = 'fall'; e.beaten = beaten; e.vy = 0; e.slipT = 0.8;
+  // 站不住、摔下来。beaten = 这一段结满了冰（这一趟算打退了，wave 往下数；三趟都退了，script 就进火器）；
+  // retreat = 落地以后退回山石（不写就是退）；false = 只是摸到冰滑下来，退几步再回来爬
+  fall(e, beaten, retreat) {
+    e.state = 'fall'; e.beaten = beaten; e.retreat = retreat !== false; e.vy = 0; e.slipT = 0.8;
+    e.a.walk = null;                        // 正走着（退几步、走回墙脚）的时候也就地停下
     e.a.act = 'slip';
     if (beaten) { this.wave++; Flow.hint(NIGHT.slipSay); this.hintOff = this.clock + 2.6; }
   },
@@ -295,7 +315,7 @@ const NightScene = {
   *retreatFar() {
     const g = {};
     const road = Stage.P.road, last = road[road.length - 1];
-    this.dress(g, { layer: 'bg', x: last.x, y: last.y, scale: last.s, z: 5, alpha: 0.72 });
+    this.dress(g, { layer: 'bg', x: last.x, y: last.y, scale: last.s, z: 5, alpha: 0.5 });
     for (let t = 1; t > 0; t -= 1 / (60 * NIGHT.farSec * 0.6)) {
       this.onRoad(g.a, t, -1);
       yield;
@@ -307,18 +327,39 @@ const NightScene = {
   *volley() {
     const P = Stage.P, e = this.enemy;
     if (e && (e.state === 'far' || e.state === 'hidden')) { this.undress(e); this.enemy = null; }
-    else if (e && (e.state === 'near' || e.state === 'wall')) this.fall(e, false);
+    else if (e && (e.state === 'near' || e.state === 'wall' || e.state === 'reel' || e.state === 'return')) this.fall(e, false);
     for (let i = 0; i < 7; i++) {
       this.shots.push({ x: P.topL + 80 + U.random() * (P.topR - P.topL - 300), y: Stage.TOP - 0.3 * Stage.H, t: 0 });
       if (i % 2 === 0) Sfx.play('gun');
       yield* SceneKit.wait(this, 0.2 + U.random() * 0.25);
     }
     this.riderGo = true;
+    this.rider.visible = true;                      // 要走了：不再贴小图，照常画（腿会动）
     this.rider.face(-1); this.rider.act = 'rideWalk';
     yield* SceneKit.wait(this, 1.8);
   },
 
   // ===== 画 =====
+  // 远处立马的一骑：一整晚立着不动（最后才掉头走），用 P2 的骑马人画法在小画布上画一次存起来，每帧只贴这一张
+  // （12-19 量帧数：照常画时它每帧要重新拼一次马，一个就占了当夜画图时间的约两成）
+  drawRider(ctx) {
+    const r = this.rider;
+    if (this.riderGo || !r || r.alpha <= 0.01) return;
+    const sp = this._riderSp || (this._riderSp = this.riderSprite());
+    ctx.globalAlpha = r.alpha;
+    ctx.globalCompositeOperation = 'multiply';      // 和影人贴到幕上的叠法一样
+    ctx.drawImage(sp.c, r.x - sp.ox, r.y - sp.oy, sp.w, sp.h);
+  },
+  riderSprite() {
+    const r = this.rider, s = r.scale || 1, res = 2;
+    const w = Math.ceil(660 * s), h = Math.ceil(560 * s), ox = w / 2, oy = h - 40 * s;   // 马的小画布 600×440，人骑在上头，四边再留一点
+    const c = document.createElement('canvas'); c.width = w * res; c.height = h * res;
+    const o = c.getContext('2d'); o.scale(res, res);
+    const keep = [r.x, r.y, r.alpha, r.visible];
+    r.x = ox; r.y = oy; r.alpha = 1; r.visible = true;
+    try { r.draw(o, Stage.time, Stage.Lc); } finally { [r.x, r.y, r.alpha, r.visible] = keep; }
+    return { c, w, h, ox, oy };
+  },
   // 第一段结满冰的那一刻：一道亮光从墙头扫到墙脚（慢放里看得清）
   drawShine(ctx) {
     const wallH = Stage.GROUND - Stage.TOP;

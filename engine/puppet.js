@@ -497,7 +497,7 @@ const Puppet = {
       for (const j of KNOTS) { const m = M[j]; grow(B, m[4] - 4, m[5] - 4); grow(B, m[4] + 4, m[5] + 4); }
     }
     if (LOOK.rivets) {
-      this.drawRivets(o, M);
+      this.drawRivets(o, M, def);
       for (const j of RIVETS) { const m = M[j]; grow(B, m[4] - 8, m[5] - 8); grow(B, m[4] + 8, m[5] + 8); }
     }
     // 占了哪一块：四边放宽一点，对齐到影子那一层的格子上，不超出小画布
@@ -576,9 +576,12 @@ const Puppet = {
     o.restore();
   },
   // 关节上的铜钉：前面那只胳膊和两条腿的关节（朋友 12-04 的画法；以前这里画的是线结，见 drawKnots）
-  drawRivets(o, M) {
+  drawRivets(o, M, def) {
+    // 穿长衣的（robe 医者、先生；official 罗通）腿在衣服里：膝盖上不画铜钉，不然像衣服上的两颗扣子（Q1 12-19 查出来的）
+    const longRobe = !!def && (def.family === 'robe' || def.family === 'official');
     o.save();
     for (const j of RIVETS) {
+      if (longRobe && j.startsWith('leg')) continue;
       const m = M[j];
       o.fillStyle = '#d3a453'; o.strokeStyle = '#432712'; o.lineWidth = 1.8;
       o.beginPath(); o.arc(m[4], m[5], j.includes('1') ? 6.5 : 4.5, 0, Math.PI * 2); o.fill(); o.stroke();

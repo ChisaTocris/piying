@@ -66,6 +66,10 @@ const DAY1 = {
       wrong: { 放入: ['老军', '照敕：诈言大驾回还，胁尔开关，切勿轻听。'], 送回原卫: ['老军', '照敕：诈言大驾回还，胁尔开关，切勿轻听。'] } },
   ],
 
+  // 关下的人手里举着的景片有多大：[左, 上, 宽]（景片自己的坐标，从手往上量；照 puppets.js 里 drawBanner、drawPlacard 的框）。
+  // 只给 cardAvoid 用：对话卡、选择卡别挡住龙旂和驾牌
+  held: { longqi: [-112, -436, 128], jiapai: [-36, -264, 72] },
+
   lookTags: ['帽子底下', '衣领', '腰间', '鞋'],   // 近看的四处（第一处看过，才出“返回”）
   lookBack: '返回',
 
@@ -88,7 +92,7 @@ const DAY1 = {
 const SceneKit = {
   *wait(owner, sec) { const end = owner.clock + sec; while (owner.clock < end) yield; },
   *until(fn) { while (!fn()) yield; },
-  *say(who, text) { let ok = false; Flow.say(who, text, () => { ok = true; }); while (!ok) yield; },
+  *say(who, text, actor) { let ok = false; Flow.say(who, text, () => { ok = true; }, actor); while (!ok) yield; },   // actor：气泡尾巴指着谁（可不给）
   *lines(list) { for (const [who, text] of list) yield* SceneKit.say(who, text); },
   *choose(title, options) { let pick = -1; Flow.choose(title, options, i => { pick = i; }); while (pick < 0) yield; return pick; },
   // 几件事同时走：jobs = [{ gen, done }]，每帧推一下
@@ -127,6 +131,9 @@ const Day1Scene = {
     this.hintOff = 0; this.bot = null;
     this.laojun = this.put('laojun', { x: P.laojun.x, y: Stage.TOP, facing: -1, z: 20 });
     this.luo = this.put('luotong', { x: P.luotong.x, y: Stage.TOP, facing: 1, z: 20 });
+    // 镜头往左偏 200（三层总方案第 6 条）：城墙左头落在画面 37% 处，左边留给关外，看得见来人从远处走近
+    Stage.cam.bias = -200;
+    Stage.cam.x = U.clamp(Flow.player.x - Stage.W / 2 + (Flow.player.facing || 1) * 60 - 200, 0, Stage.WORLD - Stage.W);
     Flow.control = true;
     this.spawn(this.script());
   },
@@ -152,6 +159,28 @@ const Day1Scene = {
   zones() {
     if (!this.look) return [];
     return this.lookTags().map((t, i) => ({ id: t, i, x: 1420, y: 250 + i * 116, w: 330, h: 92 }));
+  },
+
+  // 对话卡、选择卡别挡住关下被问的人（Flow.cardBox 照这些方块把卡挪到旁边）：屏幕坐标，
+  // 每个人一块（从头顶到脚底；骑马的连马一起），手里举着的龙旂、驾牌另一块
+  cardAvoid() {
+    const H = Stage.H, out = [], P = typeof Puppets !== 'undefined' ? Puppets : null;
+    for (const m of this.members) {
+      const a = m.a;
+      if (!a || a.layer !== 'mid' || a.visible === false || a.alpha < 0.3) continue;
+      const k = a.scale || 1, rider = m.name === 'qima';
+      const head = P && P.pointOf ? P.pointOf(a, 'head', 0, -100) : null;
+      const top = Math.min(head ? head.y : Infinity, a.y - (rider ? 1.35 : 1.05) * H * k);
+      const hw = (rider ? 0.66 : 0.32) * H * k, sx = Stage.screenX('mid', a.x);
+      out.push({ x: sx - hw, y: top, w: hw * 2, h: a.y - top });
+      const box = m.p && m.p.def && DAY1.held[m.p.def.name];
+      const pt = box && P && P.hand ? P.hand(a, m.p.hand) : null;
+      if (pt) {
+        const xa = Stage.screenX('mid', pt.x + pt.f * box[0] * pt.sc), xb = Stage.screenX('mid', pt.x + pt.f * (box[0] + box[2]) * pt.sc);
+        out.push({ x: Math.min(xa, xb), y: pt.y + box[1] * pt.sc, w: Math.abs(xb - xa), h: -box[1] * pt.sc });
+      } else if (box) out.push({ x: sx - 0.4 * H * k, y: a.y - 1.6 * H * k, w: 0.8 * H * k, h: 1.6 * H * k });
+    }
+    return out;
   },
 
   click(x, y) {
@@ -237,7 +266,8 @@ const Day1Scene = {
   *walkFar(v) {
     if (v.light) Stage.light(v.light, 8);
     const road = Stage.P.road;
-    const g = v.cast.map(([name, prop], i) => this.member(name, prop, { layer: 'bg', x: road[0].x, y: road[0].y, scale: road[0].s, z: 4 + i, alpha: 0.72 }, i * 0.05));
+    // 远处的小人最淡（三层总方案第三节）：不透明度 0.5，低于 0.6 签子自动不画
+    const g = v.cast.map(([name, prop], i) => this.member(name, prop, { layer: 'bg', x: road[0].x, y: road[0].y, scale: road[0].s, z: 4 + i, alpha: 0.5 }, i * 0.05));
     const t0 = this.clock;
     for (;;) {
       let all = true;
@@ -371,7 +401,7 @@ const Day1Scene = {
   *talk(actor, who, text, act) {
     const was = actor.act;
     actor.act = act || 'answer';
-    yield* SceneKit.say(who, text);
+    yield* SceneKit.say(who, text, actor);
     actor.act = was && was !== 'walk' ? was : 'stand';
   },
   *choose(title, options, want) {
