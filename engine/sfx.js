@@ -26,10 +26,17 @@ const Sfx = {
   shots: {},                          // 名字 → [正在放的 <audio>]
 
   muted() { return this.volume <= 0; },
+  // 演示录制用：每放一段声音往 window.__soundLog 记一条（帧号、文件、音量、是否循环）；stop 也记。
+  _log(action, n, vol, loop) {
+    try {
+      window.__soundLog = window.__soundLog || [];
+      window.__soundLog.push({ frame: (typeof Input !== 'undefined' ? Input.tick : 0), action, name: n || null, file: n ? (this.FILES[n] || ('(synth) ' + n)) : null, volume: Math.round((vol === undefined ? this.volume : vol) * 1000) / 1000, loop: !!loop });
+    } catch (e) { /* 记不上不影响玩 */ }
+  },
   unlock() { this.unlocked = true; this.sync(); },
 
-  music(name) { this.cur = name || null; this.sync(); },
-  amb(list) { this.ambs = (list || []).slice(); this.sync(); },
+  music(name) { this.cur = name || null; this._log(name ? 'music' : 'musicStop', name, name ? (this.LEVEL[name] || 1) * this.volume : 0, !!(name && this.LOOP.has(name))); this.sync(); },
+  amb(list) { this.ambs = (list || []).slice(); this.ambs.forEach(n => this._log('amb', n, (this.LEVEL[n] || 1) * this.volume, true)); this.sync(); },
 
   // 让正在放的循环和“该放的”对上：该放的淡入，不该放的淡出
   sync() {
@@ -52,6 +59,8 @@ const Sfx = {
   },
 
   play(n, vol) {
+    this._log('play', n, Math.min(1, (vol === undefined ? 1 : vol) * (this.LEVEL[n] || 1) * this.volume), false);
+    if (n === 'gun') { try { if (typeof Sound !== 'undefined' && Sound.gun) Sound.gun(1); } catch (e) {} return; }   // 火器是合成声（engine/sound.js），包里没有这个文件
     if (this.muted() || !this.unlocked || !this.FILES[n]) return;
     try {
       const el = new Audio(this.DIR + this.FILES[n]);
@@ -62,7 +71,7 @@ const Sfx = {
       el.addEventListener('ended', () => { const i = list.indexOf(el); if (i >= 0) list.splice(i, 1); });
     } catch (e) { /* 同上 */ }
   },
-  stop(n) { for (const el of this.shots[n] || []) { try { el.pause(); } catch (e) {} } this.shots[n] = []; },
+  stop(n) { this._log('stop', n, (this.LEVEL[n] || 1) * this.volume, this.LOOP.has(n)); for (const el of this.shots[n] || []) { try { el.pause(); } catch (e) {} } this.shots[n] = []; },
   stopAll() { for (const n in this.shots) this.stop(n); this.cur = null; this.ambs = []; this.sync(); },
 
   // 每个逻辑帧：淡入淡出。还没解锁时，解锁后再补放
@@ -73,7 +82,7 @@ const Sfx = {
       const step = dt / this.FADE;
       L.g = L.want > L.g ? Math.min(L.want, L.g + step) : Math.max(L.want, L.g - step);
       if (L.el) L.el.volume = Math.max(0, Math.min(1, L.g * (this.LEVEL[n] || 1) * this.volume));
-      if (L.want === 0 && L.g === 0) { if (L.el) { try { L.el.pause(); } catch (e) {} } delete this.loops[n]; }
+      if (L.want === 0 && L.g === 0) { if (L.el) { this._log('stop', n, 0, n !== 'end'); try { L.el.pause(); } catch (e) {} } delete this.loops[n]; }
     }
   },
 };

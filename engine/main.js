@@ -13,6 +13,7 @@ const Game = {
   timeScale: 1,         // 慢放（Flow.slow）：游戏里的时间走多快
   frozen: false,        // 开发用：停住，只用 advance() 一帧帧走（截图时用）
   autotest: false,
+  demo: false,
   errors: [],
   params: new URLSearchParams(location.search),
 
@@ -27,7 +28,8 @@ const Game = {
     this.canvas.addEventListener('contextrestored', () => this.forgetCaches());
     this.resize();
     if (this.params.has('mute')) { Sfx.volume = 0; Sound.volume = 0; }
-    if (this.params.has('autotest') && typeof Autotest !== 'undefined') Autotest.start();
+    if (this.params.has('demo')) { this.demo = true; this.frozen = true; Sound.unlock(); Sfx.unlock(); }   // 演示模式：不看真实的钟，只等 advance() 一帧帧往前走
+    if ((this.params.has('autotest') || this.demo) && typeof Autotest !== 'undefined') Autotest.start();
     this.screen = Flow;
     Flow.boot();
     this.last = performance.now();

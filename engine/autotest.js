@@ -13,7 +13,7 @@ const Autotest = {
     Sfx.volume = 0; Sound.volume = 0;
     U.seed(20261219);
     Game.speed = Number(Game.params.get('speed') || 8);
-    this.want = Number(Game.params.get('loops') || 3);
+    this.want = (typeof Game !== 'undefined' && Game.demo) ? 1 : Number(Game.params.get('loops') || 3);
   },
   tap(code) { Input.simulate(code, true); Input.simulate(code, false); },
   hold(code) { if (this.holding === code) return; this.release(); this.holding = code; Input.simulate(code, true); },
@@ -24,7 +24,12 @@ const Autotest = {
     const dt = 1 / CONFIG.fps;
     this.t += dt;
     if (Flow.mode === 'title') {
-      if (this.t > 0.6 && !this.clicked) { this.clicked = true; const z = Flow.titleZones()[0]; Input.simulateClick(z.x + z.w / 2, z.y + z.h / 2); }
+      if (this._tpage !== Flow.titlePage) { this._tpage = Flow.titlePage; this.clicked = false; }
+      if (this.t > 0.6 && !this.clicked) {
+        const zs = Flow.titleZones();
+        const z = Flow.titlePage === 'mingshi' ? zs.find(q => q.id === 'slip0') : zs.find(q => q.id === 'mingshi');
+        if (z && (Flow.titlePage !== 'mingshi' || Flow.slipT > 2)) { this.clicked = true; Input.simulateClick(z.x + z.w / 2, z.y + z.h / 2); }
+      }
       return;
     }
     if (Flow.name !== this.scene) {
@@ -34,7 +39,7 @@ const Autotest = {
     this.sceneT += dt;
     if (Flow.trans || Flow.failing) { this.release(); return; }
     if (Flow._say && Flow._say.t > 0.4 && Input.tick % 6 === 0) this.tap('KeyF');
-    if (Flow._choice && Flow._choice.t > 0.5) {
+    if (!(typeof Game !== 'undefined' && Game.demo) && Flow._choice && Flow._choice.t > 0.5) {
       const n = Flow._choice.options.length, i = this.picks++ % n;
       this.tap('Digit' + (i + 1));
     }
@@ -53,6 +58,7 @@ const Autotest = {
 
   finish() {
     this.done = true;
+    if (typeof Game !== 'undefined' && Game.demo) window.__demoDone = true;
     this.release();
     window.autotestResult = {
       ok: Game.errors.length === 0 && this.problems.length === 0 && this.loops >= this.want,

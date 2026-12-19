@@ -8,11 +8,18 @@ const TEXT = {
   play: '居庸七日',                      // 这一出戏的名字
   date: '明正统十四年（1449）· 居庸关',    // 旧网页版 content.js 的 dateText
 
-  // 首页：三项（演示时能直接跳到“叩关”“当夜”）
+  // 首页：只放两项（12-19 整包任务 第四节）：设置（先只有音量）、明史（竹简选卷）
   menu: [
-    { id: 'opening', label: '开演' },
-    { id: 'day1', label: '叩关' },
-    { id: 'night', label: '当夜' },
+    { id: 'settings', label: '设置' },
+    { id: 'mingshi', label: '明史' },
+  ],
+  // “明史”竹简：事件名和年月只用下面 passages 里已核过的书名与日子（docs/核对_罗通守关.md）；核不了的不放。
+  // 今天能开的只有第一卷（罗通坚守居庸关，内容用《明史·罗通传》那一段，见 passages[0]）。
+  slips: [
+    { label: '罗通坚守居庸关', sub: '《明史·罗通传》', sel: true, pass: 0 },
+    { label: '官军用火器击却之', sub: '十月十四日', sel: false, pass: 1 },
+    { label: '敌军簇拥上皇西去', sub: '十月十五日', sel: false, pass: 2 },
+    { label: '杨俊追击破之', sub: '十月十六日', sel: false, pass: 3 },
   ],
 
   // 键位卡（WASD 走、F 交互、Tab 看、Esc 暂停；走几步自己淡掉）
@@ -20,7 +27,7 @@ const TEXT = {
     { caps: ['A', 'D'], label: '走' },
     { caps: ['F'], label: '交互' },
     { caps: ['Tab'], label: '看盘问条' },
-    { caps: ['Esc'], label: '暂停' },
+    { caps: ['Esc'], label: '回首页' },
   ],
 
   // 每一段开头幕上出的字（day1、night 的字由 P3 的 scene.title 给，这里是没给时的备用）

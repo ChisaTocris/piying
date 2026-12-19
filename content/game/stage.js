@@ -540,7 +540,7 @@ const SET = {
     add('mid', 0, (ctx, now, L) => this.wall(ctx, L));
     add('mid', 2, (ctx, now, L) => this.iceOnWall(ctx, L, now));
     add('mid', 4, (ctx, now, L) => this.merlons(ctx, L));          // 垛口在城头上的人后面，不挡人
-    add('mid', 15, (ctx, now, L) => this.well(ctx, L));
+    add('mid', 15, (ctx, now, L) => this.waterStation(ctx, L));
     add('mid', 16, (ctx, now, L) => this.torchesDraw(ctx, L, now));
     add('mid', 40, (ctx, now, L) => this.hideRock(ctx, L));        // 近处的人从这块山石后面走出来（在人前面）
     // ---- 前景 ----
@@ -937,46 +937,51 @@ const SET = {
     ctx.strokeStyle = Stage.rgba('glow', cut * 0.8); ctx.lineWidth = 1.8; ctx.stroke(M.cuts);
     ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.5; ctx.stroke(M.body);
   },
-  // ---- 井（城头右端，汲水处）：石头井台，上面一架辘轳。颜色从色卡取（木头 = 阴面的色压深一点）----
-  // 辘轳照王祯《农书》（1313，旁证；居庸关有没有井、有没有辘轳查不到）：“井上立架置軸，貫以長轂，其頂嵌以曲木”——
-  // 井口立两根柱子，柱顶的叉口托着一根轴，轴上套一个长筒，筒头一根弯的木柄；绳子缠在筒上，垂到井里。
-  well(ctx, L) {
+  // ---- 水缸和水桶（城头右端，汲水处；12-19 整包任务 一-1：城墙上不会有井，去掉井和辘轳，改一口水缸加一排水桶）
+  waterStation(ctx, L) {
     const { x, y } = Stage.P.well, S = Stage, cut = this.cutAlpha();
-    const wood = S.mix('wallDark', 'ink', 0.42, 0.95), rope = S.mix('ground', 'wallDark', 0.5, 0.95);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2;                                         // 绳子：从筒上垂到井里
-    ctx.beginPath(); ctx.moveTo(x - 4, y - 151); ctx.lineTo(x - 4, y - 60); ctx.stroke();
-    ctx.fillStyle = wood; ctx.lineWidth = 2.2;                                               // 两根立柱：下粗上细，顶上一个叉口
-    for (const s of [-1, 1]) {
-      const cx = x + s * 54;
-      ctx.beginPath(); ctx.moveTo(cx - 7, y - 58); ctx.lineTo(cx + 7, y - 58); ctx.lineTo(cx + 5, y - 178); ctx.lineTo(cx + 1.6, y - 166);
-      ctx.lineTo(cx - 1.6, y - 166); ctx.lineTo(cx - 5, y - 178); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    ctx.lineWidth = 4.6; ctx.beginPath(); ctx.moveTo(x - 62, y - 163); ctx.lineTo(x + 66, y - 163); ctx.stroke();   // 轴
-    ctx.lineWidth = 2.2; ctx.beginPath();                                                    // 长筒
-    ctx.moveTo(x - 42, y - 174); ctx.lineTo(x + 42, y - 174); ctx.quadraticCurveTo(x + 47, y - 163, x + 42, y - 152);
-    ctx.lineTo(x - 42, y - 152); ctx.quadraticCurveTo(x - 47, y - 163, x - 42, y - 174); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = rope; ctx.fillRect(x - 27, y - 172, 50, 18);                            // 缠在筒上的绳
-    ctx.lineWidth = 1.1; ctx.beginPath();
-    for (let i = 0; i < 9; i++) { const xx = x - 26 + i * 5.6; ctx.moveTo(xx, y - 172); ctx.lineTo(xx + 4, y - 154); }
-    ctx.stroke();
-    ctx.lineWidth = 8.4; ctx.beginPath(); ctx.moveTo(x + 64, y - 163); ctx.lineTo(x + 86, y - 142); ctx.lineTo(x + 97, y - 153); ctx.stroke();   // 曲柄
-    ctx.strokeStyle = wood; ctx.lineWidth = 5.6; ctx.stroke();
-    ctx.strokeStyle = S.rgba('glow', cut * 0.6); ctx.lineWidth = 1.4; ctx.beginPath();     // 木纹：刻透的细槽，断开
-    for (const s of [-1, 1]) { const cx = x + s * 54 - 0.5; ctx.moveTo(cx, y - 72); ctx.lineTo(cx, y - 108); ctx.moveTo(cx + 0.4, y - 116); ctx.lineTo(cx + 0.6, y - 150); }
-    ctx.moveTo(x - 38, y - 158); ctx.lineTo(x - 31, y - 158); ctx.moveTo(x + 31, y - 168); ctx.lineTo(x + 38, y - 168);
-    ctx.stroke();
-    // 井台：上面一圈井沿、下面井身，石头的；石缝刻透
+    // 石台：低低一道，缸和桶都搁在上面
     ctx.fillStyle = S.rgba('wallDark', 0.94); ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(x - 62, y - 50); ctx.lineTo(x + 62, y - 50); ctx.lineTo(x + 59, y); ctx.lineTo(x - 59, y); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = S.mix('wallDark', 'ink', 0.18, 0.95);
-    ctx.beginPath(); ctx.rect(x - 70, y - 63, 140, 13); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = S.rgba('glow', cut); ctx.lineWidth = 2; ctx.beginPath();
-    ctx.moveTo(x - 64, y - 56.5); ctx.lineTo(x - 14, y - 56.5); ctx.moveTo(x - 7, y - 56.5); ctx.lineTo(x + 30, y - 56.5); ctx.moveTo(x + 37, y - 56.5); ctx.lineTo(x + 64, y - 56.5);
-    ctx.moveTo(x - 22, y - 45); ctx.lineTo(x - 22, y - 29); ctx.moveTo(x + 26, y - 45); ctx.lineTo(x + 26, y - 29);
-    ctx.moveTo(x - 54, y - 25); ctx.lineTo(x - 4, y - 25); ctx.moveTo(x + 4, y - 25); ctx.lineTo(x + 52, y - 25);
-    ctx.moveTo(x - 36, y - 20); ctx.lineTo(x - 36, y - 5); ctx.moveTo(x + 8, y - 20); ctx.lineTo(x + 8, y - 5);
+    ctx.beginPath(); ctx.moveTo(x - 190, y - 6); ctx.lineTo(x + 170, y - 6); ctx.lineTo(x + 164, y); ctx.lineTo(x - 184, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 水缸：大口、圆肚、窄底，缸沿一圈，缸里水面透光
+    const vx = x + 66;
+    ctx.fillStyle = S.rgba('wallDark', 0.96);
+    ctx.beginPath();
+    ctx.moveTo(vx - 78, y - 118);
+    ctx.quadraticCurveTo(vx - 88, y - 52, vx - 58, y - 12);
+    ctx.lineTo(vx + 58, y - 12);
+    ctx.quadraticCurveTo(vx + 88, y - 52, vx + 78, y - 118);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = S.mix('wallDark', 'ink', 0.25, 0.95);
+    ctx.beginPath(); ctx.ellipse(vx, y - 118, 84, 17, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = S.mix('glow', 'ground', 0.45, 0.8);
+    ctx.beginPath(); ctx.ellipse(vx, y - 119, 66, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = S.rgba('glow', cut * 0.7); ctx.lineWidth = 1.8; ctx.beginPath();
+    ctx.moveTo(vx - 70, y - 96); ctx.lineTo(vx + 70, y - 96);
+    ctx.moveTo(vx - 76, y - 66); ctx.lineTo(vx + 76, y - 66);
+    ctx.moveTo(vx - 30, y - 40); ctx.lineTo(vx - 10, y - 40);
     ctx.stroke();
+    // 一排水桶：缸左边三个立着的（提手在上），一个倒扣在右边
+    const bucket = (bx, bw, bh, full) => {
+      ctx.fillStyle = S.mix('wallDark', 'ink', 0.18, 0.95);
+      ctx.beginPath(); ctx.moveTo(bx - bw / 2, y - bh); ctx.lineTo(bx + bw / 2, y - bh); ctx.lineTo(bx + bw * 0.38, y - 8); ctx.lineTo(bx - bw * 0.38, y - 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(bx, y - bh, bw * 0.44, Math.PI, 0); ctx.stroke();
+      if (full) { ctx.fillStyle = S.mix('glow', 'ground', 0.4, 0.75); ctx.beginPath(); ctx.ellipse(bx, y - bh + 2, bw * 0.4, 5, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = S.rgba('glow', cut * 0.6); ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.moveTo(bx - bw * 0.3, y - bh * 0.55); ctx.lineTo(bx + bw * 0.26, y - bh * 0.55); ctx.stroke();
+    };
+    bucket(x - 160, 48, 58, true); bucket(x - 102, 48, 58, false); bucket(x - 44, 44, 52, true);
+    // 倒扣的桶：缸右边，口朝下搁着
+    ctx.fillStyle = S.mix('wallDark', 'ink', 0.18, 0.95);
+    ctx.beginPath(); ctx.moveTo(x + 168, y - 8); ctx.lineTo(x + 172, y - 44); ctx.lineTo(x + 216, y - 44); ctx.lineTo(x + 220, y - 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 170, y - 38); ctx.lineTo(x + 218, y - 38); ctx.stroke();
+    // 水瓢靠在缸边：一根短柄加个小瓢头
+    ctx.strokeStyle = S.mix('wallDark', 'ink', 0.3, 0.95); ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(vx - 96, y - 8); ctx.lineTo(vx - 118, y - 74); ctx.stroke();
+    ctx.fillStyle = S.rgba('glow', cut * 0.5);
+    ctx.beginPath(); ctx.ellipse(vx - 120, y - 80, 13, 7, -0.5, 0, Math.PI * 2); ctx.fill();
   },
   TORCH_X: [1010, 1240, 1430, 1660, 1930, 2150, 2390, 2600],
   torchesDraw(ctx, L, now) {

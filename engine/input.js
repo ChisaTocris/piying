@@ -14,6 +14,7 @@ const Input = {
   canvas: null,
   mouse: { x: 0, y: 0, inside: false, moved: false },
   clicks: [],
+  wheel: 0,
 
   init(canvas) {
     window.addEventListener('keydown', e => this.onKey(e, true));
@@ -24,6 +25,7 @@ const Input = {
     canvas.addEventListener('mousemove', e => this.onMouse(e, false));
     canvas.addEventListener('mouseleave', () => { this.mouse.inside = false; this.mouse.moved = true; });
     canvas.addEventListener('click', e => this.onMouse(e, true));
+    canvas.addEventListener('wheel', e => { e.preventDefault(); this.wheel += Math.sign(e.deltaY || 1); this.first(); }, { passive: false });
   },
 
   onMouse(e, isClick) {
@@ -61,6 +63,7 @@ const Input = {
 
   takeClicks() { const c = this.clicks; this.clicks = []; return c; },
   takeMouseMove() { const m = this.mouse.moved; this.mouse.moved = false; return m; },
+  takeWheel() { const w = this.wheel; this.wheel = 0; return w; },
   releaseAll() { this.down.clear(); this.held = {}; },
   // 换画面、开关卡片时：之前按下的都不算了
   flush() { this.pressedAt = {}; this.clicks = []; },

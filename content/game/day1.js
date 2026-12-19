@@ -51,13 +51,13 @@ const DAY1 = {
   //   （'right' 用真的答法，'fake' 用假的答法，字符串照说，[谁, 话] 换人说）；look：近看谁（影人名）；go：处置完往哪走
   visitors: [
     { who: '医者', cast: [['yizhe']], self: '医者，要回京城。',
-      asks: ['yao', 'shu', 'wei'], fit: ['yao'], reply: { yao: 'right' },
+      asks: ['yao', 'shu', 'wei'], fit: ['yao'], reply: { yao: 'right' }, stuckAsk: ['医者', '这……我只懂药。'],
       verdict: '放入', after: '派人押送赴京', go: 'in' },
     { who: '教书先生', cast: [['xiansheng']], self: '教书先生。',
-      asks: ['shu', 'wei', 'yao'], fit: ['shu'], reply: { shu: 'fake' },
+      asks: ['shu', 'wei', 'yao'], fit: ['shu'], reply: { shu: 'fake' }, stuckAsk: ['教书先生', '这……我不知道。'], stuckFake: ['教书先生', '我不知道。', 'shrink'],
       verdict: '报上去', go: 'in', wrong: { 放入: ['老军', '照敕，不许一概放入。'] } },
     { who: '军士', cast: [['junshi']], self: '宣府守城的军士。',
-      asks: ['yao', 'wei', 'shu'], fit: ['wei'], reply: { wei: '宣府守城太苦，我带着家小逃回来了。' },
+      asks: ['yao', 'wei', 'shu'], fit: ['wei'], reply: { wei: '宣府守城太苦，我带着家小逃回来了。' }, stuckAsk: ['军士', '我只知道从宣府守城逃回来。'],
       look: 'junshi', verdict: '送回原卫', go: 'back' },
     { who: '关下', cast: [['bubing', 'longqi'], ['qima', 'jiapai']], self: '大驾回还，开关迎驾！',
       light: 'dusk', music: 'standoff',
@@ -202,7 +202,7 @@ const Day1Scene = {
     const V = DAY1.visitors;
     yield* SceneKit.wait(this, 3.0);                      // 等幕上的字卡（Flow 出，2.8 秒）过去
     for (const [who, text] of DAY1.open) yield* this.talk(this.laojun, who, text);
-    Flow.hint(DAY1.slipHint); this.hintOff = this.clock + 9;
+    Flow.hint('按 F 跳过下山 · Tab 看盘问条'); this.hintOff = this.clock + 9;
     let far = this.spawn(this.walkFar(V[0]));
     for (let i = 0; i < V.length; i++) {
       const v = V[i];
@@ -229,10 +229,11 @@ const Day1Scene = {
     yield* this.talk(sp, v.who, v.self);
     for (;;) {
       const k = v.asks[yield* this.choose(DAY1.askTitle, v.asks.map(id => DAY1.asks[id].q), v.asks.indexOf(v.fit[0]))];
-      if (!v.fit.includes(k)) { yield* this.talk(this.laojun, ...DAY1.askRule); continue; }
+      if (!v.fit.includes(k)) { if (v.stuckAsk) yield* this.talk(sp, v.stuckAsk[0], v.stuckAsk[1], v.stuckAsk[2]); yield* this.talk(this.laojun, ...DAY1.askRule); continue; }
       const r = v.reply[k], a = DAY1.asks[k];
       if (Array.isArray(r)) yield* this.talk(r[0] === '守卒' ? me : sp, r[0], r[1]);
       else yield* this.talk(sp, v.who, r === 'right' ? a.right : r === 'fake' ? a.fake : r);
+      if (r === 'fake' && v.stuckFake) yield* this.talk(sp, v.stuckFake[0], v.stuckFake[1], v.stuckFake[2]);   // 答不上：往后缩半步（shrink）
       break;
     }
     if (v.look) {
@@ -270,6 +271,10 @@ const Day1Scene = {
     const g = v.cast.map(([name, prop], i) => this.member(name, prop, { layer: 'bg', x: road[0].x, y: road[0].y, scale: road[0].s, z: 4 + i, alpha: 0.5 }, i * 0.05));
     const t0 = this.clock;
     for (;;) {
+      if (((typeof Game !== 'undefined' && Game.demo) && this.clock - t0 > 0.6) || Keys.hit('act')) {   // 按 F 跳过下山（整包任务 一-9）；演示里直接跳
+        for (const m of g) { const p = Stage.along(road, 1); m.a.x = p.x; m.a.y = p.y; m.a.scale = p.s; m.a.act = 'stand'; m.a.drive = 0; }
+        break;
+      }
       let all = true;
       for (const m of g) {
         const t = U.clamp((this.clock - t0) / DAY1.farSec - m.lag, 0, 1);
@@ -364,18 +369,28 @@ const Day1Scene = {
 
   // 盘问条：问句和正答从 DAY1.asks 取。放在屏幕上方（城头那一条），不和下面的对话卡、选择卡（y 420 往下）叠在一起
   drawSlip(ctx) {
-    const S = DAY1.slip, A = DAY1.asks, x = 300, y = 30, w = 1320, h = 376;
+    const S = DAY1.slip, A = DAY1.asks, x = 36, y = 92, w = 404, h = 806;
     paperPanel(ctx, x, y, w, h, 0.95);
-    U.text(ctx, S.title, x + 40, y + 44, 36, '#7a2414', { align: 'left', bold: true });
-    let cy = y + 100;
-    for (const [id, head] of S.who) {                       // 左边一栏：问谁、问什么、正答
-      U.text(ctx, head, x + 40, cy, 30, 'rgba(52,26,12,0.96)', { align: 'left', bold: true }); cy += 40;
-      if (!A[id].right) continue;
-      U.text(ctx, A[id].q, x + 64, cy, 28, 'rgba(58,32,16,0.86)', { align: 'left' }); cy += 40;
-      U.text(ctx, '——' + A[id].right, x + 64, cy, 28, '#8a2a16', { align: 'left' }); cy += 40;
+    U.text(ctx, S.title, x + 28, y + 46, 34, '#7a2414', { align: 'left', bold: true });
+    let cy = y + 98;
+    ctx.save();
+    for (const [id, head] of S.who) {
+      U.text(ctx, head, x + 28, cy, 29, 'rgba(52,26,12,0.96)', { align: 'left', bold: true }); cy += 38;
+      if (!A[id].right) { cy += 14; continue; }
+      ctx.font = U.font(25);
+      U.wrap(ctx, A[id].q, w - 84).forEach(l => { U.text(ctx, l, x + 52, cy, 25, 'rgba(58,32,16,0.88)', { align: 'left' }); cy += 34; });
+      ctx.font = U.font(25, true);
+      U.wrap(ctx, '——' + A[id].right, w - 84).forEach(l => { U.text(ctx, l, x + 52, cy, 25, '#8a2a16', { align: 'left', bold: true }); cy += 34; });
+      cy += 16;
     }
-    cy = y + 100;
-    for (const r of S.rules) { U.text(ctx, r, x + 700, cy, 30, 'rgba(52,26,12,0.92)', { align: 'left', bold: true }); cy += 52; }   // 右边一栏：敕里的规矩
+    cy += 8;
+    ctx.strokeStyle = 'rgba(90,58,28,0.5)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x + 28, cy); ctx.lineTo(x + w - 28, cy); ctx.stroke(); cy += 34;
+    ctx.font = U.font(25, true);
+    for (const r of S.rules) {
+      U.wrap(ctx, r, w - 64).forEach(l => { U.text(ctx, l, x + 32, cy, 25, 'rgba(52,26,12,0.92)', { align: 'left', bold: true }); cy += 38; });
+    }
+    ctx.restore();
   },
 
   // ===== 小工具 =====
@@ -434,7 +449,7 @@ const Day1Scene = {
       stop();
       if (this.want === null) return tap('KeyF');
       let i = this.want;
-      if (!b.wrong[this.wantTitle]) { b.wrong[this.wantTitle] = true; i = (i + 1) % 3; }
+      if (!(typeof Game !== 'undefined' && Game.demo) && !b.wrong[this.wantTitle]) { b.wrong[this.wantTitle] = true; i = (i + 1) % 3; }
       return tap('Digit' + (i + 1));
     }
     if (this.look) { this.look.sel = this.look.seen[DAY1.lookTags[0]] ? this.lookTags().length - 1 : 0; return tap('KeyF'); }

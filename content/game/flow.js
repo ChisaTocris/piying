@@ -43,6 +43,7 @@ const Flow = {
   toTitle() {
     this.endScene();
     this.mode = 'title'; this.paused = false; this.titleT = 0; this.trans = null; this.curtain = 0; this.blackout = 0;
+    this.titlePage = 'home'; this.slipT = 0; this.unroll = null; this.titleSel = 0; this._demoWent = false;
     Stage.rise = { bg: 1, mid: 1, fg: 1 };
     Stage.light('dusk', 0); Stage.cam.look = 1300; Stage.cam.follow = null;
     Sfx.stopAll();
@@ -150,7 +151,7 @@ const Flow = {
     const clicks = Input.takeClicks();
     if (this.mode === 'title') { this.updateTitle(dt, clicks); Stage.update(dt); return; }
     if (this.trans) { this.updateTrans(dt); Stage.update(dt); return; }       // 拉幕的这几秒：不收按键，这一段不走
-    if (Keys.hit('pause')) { this.paused = !this.paused; Input.flush(); return; }
+    if (Keys.hit('pause')) { this.paused = false; this.toTitle(); Input.flush(); return; }   // Esc 回首页（整包任务 一-5）
     if (this.paused) { this.updatePause(clicks); return; }
     this.t += dt;
     if (this.slowLeft > 0) { this.slowLeft -= dt / Math.max(0.05, Game.timeScale); if (this.slowLeft <= 0) Game.timeScale = 1; }
@@ -162,6 +163,7 @@ const Flow = {
       return;
     }
     const rest = this.updateCards(dt, clicks);
+    if (rest.length) { const rz = this.returnZone(); for (const c of rest) if (UI.hit([rz], c.x, c.y)) { this.toTitle(); Input.flush(); return; } }   // 角上“返回”
     const p = this.player, can = this.control && !this.busy();
     if (p) {
       p.drive = can ? Keys.dir() : 0;
@@ -235,17 +237,85 @@ const Flow = {
   },
 
   // ---------------- 首页 ----------------
-  titleZones() { return TEXT.menu.map((m, i) => ({ id: m.id, i, x: 150, y: 420 + i * 132, w: 320, h: 104 })); },
+  // 首页只放“设置”“明史”（整包任务 第四节）；设置里先只有音量；明史是竹简选卷。
+  slipLayout() {
+    const slips = TEXT.slips || [], top = 190, w = 168, h = 620, gap = 34;
+    const total = slips.length * w + Math.max(0, slips.length - 1) * gap;
+    const x0 = (1920 - total) / 2;
+    return slips.map((s, i) => Object.assign({}, s, { i, x: x0 + i * (w + gap), y: top, w, h, cx: x0 + i * (w + gap) + w / 2, cy: top + h / 2 }));
+  },
+  titleZones() {
+    if (this.unroll) return [];
+    if (this.titlePage === 'settings') return [{ id: 'vol', x: 660, y: 468, w: 600, h: 56 }, { id: 'back', x: 840, y: 640, w: 240, h: 84 }];
+    if (this.titlePage === 'mingshi') return [...this.slipLayout().map(s => ({ id: 'slip' + s.i, i: s.i, x: s.x, y: s.y, w: s.w, h: s.h })), { id: 'back', x: 36, y: 30, w: 124, h: 56 }];
+    return TEXT.menu.map((m, i) => ({ id: m.id, i, x: 150, y: 420 + i * 132, w: 320, h: 104 }));
+  },
+  setVolume(v) { v = U.clamp(v, 0, 1); Sfx.volume = v; if (typeof Sound !== 'undefined') Sound.volume = v; },
+  startUnroll(idx) { if (this.unroll) return; this.unroll = { idx, t: 0 }; Sound.drum(0.8); },
+  columnsOfText(text, col) {
+    const chars = Array.from(String(text).replace(/……/g, '…')), cols = [];
+    for (let k = 0; k < chars.length; k += col) cols.push(chars.slice(k, k + col));
+    return cols.length ? cols : [['']];
+  },
   updateTitle(dt, clicks) {
+    if (!this.titlePage) this.titlePage = 'home';
+    if (this.slipT === undefined) this.slipT = 0;
+    if (this.slipSel === undefined) this.slipSel = 0;
     this.titleT += dt;
+    if (this.titlePage === 'mingshi') this.slipT += dt;
+    const wheel = Input.takeWheel ? Input.takeWheel() : 0;
+    if (this.unroll) {
+      this.unroll.t += dt;
+      if (this.unroll.t >= 10.2) { this.unroll = null; this.titlePage = 'home'; Sound.drum(0.8); this.begin('opening'); }
+      return;
+    }
+    if (Keys.hit('pause')) { if (this.titlePage !== 'home') { this.titlePage = 'home'; this.titleSel = 0; Input.flush(); } return; }
+    if (this.titlePage === 'settings') {
+      if (Keys.hit('up') || Keys.hit('left')) this.setVolume(Sfx.volume - 0.1);
+      if (Keys.hit('down') || Keys.hit('right')) this.setVolume(Sfx.volume + 0.1);
+      if (wheel) this.setVolume(Sfx.volume + (wheel > 0 ? -0.05 : 0.05));
+      for (const c of clicks) {
+        const z = UI.hit(this.titleZones(), c.x, c.y); if (!z) continue;
+        if (z.id === 'vol') this.setVolume((c.x - 660) / 600);
+        if (z.id === 'back') { this.titlePage = 'home'; this.titleSel = 0; }
+      }
+      if (Keys.hit('act') || Keys.hit('ok')) { this.titlePage = 'home'; this.titleSel = 0; }
+      return;
+    }
+    if (this.titlePage === 'mingshi') {
+      const slips = this.slipLayout(), n = slips.length;
+      if (Input.takeMouseMove()) { const h = UI.hover(this.titleZones()); if (h && h.id.indexOf('slip') === 0) this.slipSel = h.i; }
+      let mv = 0;
+      if (Keys.hit('up') || Keys.hit('left')) mv = -1;
+      if (Keys.hit('down') || Keys.hit('right')) mv = 1;
+      if (wheel) mv = wheel > 0 ? 1 : -1;
+      if (mv) this.slipSel = U.clamp(this.slipSel + mv, 0, n - 1);
+      let pick = -1;
+      for (const c of clicks) {
+        const z = UI.hit(this.titleZones(), c.x, c.y); if (!z) continue;
+        if (z.id === 'back') { this.titlePage = 'home'; this.titleSel = 0; return; }
+        if (z.id.indexOf('slip') === 0) { this.slipSel = z.i; pick = z.i; }
+      }
+      if (Keys.hit('act') || Keys.hit('ok')) pick = this.slipSel;
+      if (pick >= 0 && slips[pick] && slips[pick].sel) this.startUnroll(pick);
+      if (typeof Game !== 'undefined' && Game.demo && this.slipT > 2.2) { const idx = slips.findIndex(s => s.sel); if (idx >= 0) this.startUnroll(idx); }
+      return;
+    }
     const zs = this.titleZones(), n = zs.length;
     if (Input.takeMouseMove()) { const h = UI.hover(zs); if (h) this.titleSel = h.i; }
     if (Keys.hit('up')) this.titleSel = (this.titleSel + n - 1) % n;
     if (Keys.hit('down')) this.titleSel = (this.titleSel + 1) % n;
+    if (wheel) this.titleSel = (this.titleSel + (wheel > 0 ? 1 : n - 1)) % n;
     let go = null;
     if (Keys.hit('act') || Keys.hit('ok')) go = zs[this.titleSel].id;
     for (const c of clicks) { const z = UI.hit(zs, c.x, c.y); if (z) go = z.id; }
-    if (go) { Sound.drum(0.8); this.begin(go); }
+    if (typeof Game !== 'undefined' && Game.demo && this.titleT > 1 && !this._demoWent) { this._demoWent = true; go = 'mingshi'; }
+    if (go) {
+      Sound.drum(0.8);
+      if (go === 'settings') this.titlePage = 'settings';
+      else if (go === 'mingshi') { this.titlePage = 'mingshi'; this.slipT = 0; this.slipSel = 0; }
+      else this.begin(go);
+    }
   },
 
   // ---------------- 暂停 ----------------
@@ -258,13 +328,15 @@ const Flow = {
     }
   },
 
+  returnZone() { return { id: 'return', x: 26, y: 22, w: 116, h: 56 }; },
   zones() {
     if (this.mode === 'title') return this.titleZones();
     if (this.trans) return [];
     if (this.paused) return this.pauseZones();
     if (this._choice) return this.choiceZones();
     const S = this.scene;
-    return (S && S.zones) ? S.zones() : [];
+    const own = (S && S.zones) ? S.zones() : [];
+    return [this.returnZone(), ...own];
   },
 
   // ---------------- 画 ----------------
@@ -282,6 +354,7 @@ const Flow = {
     if (this.keycard && !this.trans) this.drawKeycard(ctx);
     if (this.curtain > 0.001) Curtain.draw(ctx, this.curtain);        // 大幕在最前面，三层都盖住
     if (this.blackout > 0.001) { ctx.fillStyle = 'rgba(0,0,0,' + this.blackout + ')'; ctx.fillRect(0, 0, 1920, 1080); }
+    if (this.mode === 'play' && !this.trans && !this.paused) { const rz = this.returnZone(); UI.button(ctx, rz, '返回', UI.hover([rz]) === rz, { size: 30 }); }
     if (this.paused) this.drawPause(ctx);
   },
   drawTitle(ctx) {
@@ -289,10 +362,138 @@ const Flow = {
     ctx.fillStyle = 'rgba(14,8,5,0.74)'; ctx.fillRect(0, 0, 1920, 1080);
     ctx.save();
     ctx.globalAlpha = a;
-    U.text(ctx, TEXT.title, 1180, 420, 132, '#e9cf96', { bold: true, stroke: 'rgba(40,16,6,0.9)', strokeWidth: 8 });
-    U.text(ctx, TEXT.play, 1180, 560, 56, 'rgba(236,220,186,0.9)', { bold: true });
-    U.text(ctx, TEXT.date, 1180, 640, 30, 'rgba(236,220,186,0.6)');
-    this.titleZones().forEach((z, i) => UI.button(ctx, z, TEXT.menu[i].label, i === this.titleSel, { size: 46 }));
+    if (this.titlePage === 'settings') {
+      U.text(ctx, '设置', 960, 340, 84, '#e9cf96', { bold: true, stroke: 'rgba(40,16,6,0.9)', strokeWidth: 7 });
+      U.text(ctx, '音量', 632, 499, 40, 'rgba(236,220,186,0.95)', { align: 'right', bold: true });
+      const z = this.titleZones().find(q => q.id === 'vol');
+      ctx.fillStyle = 'rgba(246,232,200,0.18)'; ctx.fillRect(z.x, z.y, z.w, z.h);
+      ctx.fillStyle = '#c9a04c'; ctx.fillRect(z.x, z.y, z.w * U.clamp(Sfx.volume, 0, 1), z.h);
+      ctx.strokeStyle = '#e9cf96'; ctx.lineWidth = 3; ctx.strokeRect(z.x, z.y, z.w, z.h);
+      ctx.fillStyle = '#f3e2bc'; ctx.beginPath(); ctx.arc(z.x + z.w * U.clamp(Sfx.volume, 0, 1), z.y + z.h / 2, 20, 0, Math.PI * 2); ctx.fill();
+      U.text(ctx, Math.round(Sfx.volume * 100) + '%', 960, 562, 30, 'rgba(236,220,186,0.85)');
+      U.text(ctx, '上下键或点滑杆调音量', 960, 604, 26, 'rgba(236,220,186,0.6)');
+      const b = this.titleZones().find(q => q.id === 'back');
+      UI.button(ctx, b, '返回', UI.hover([b]) === b, { size: 38 });
+    } else if (this.titlePage === 'mingshi' || this.unroll) {
+      this.drawMingshi(ctx);
+      if (!this.unroll) { const b = this.titleZones().find(q => q.id === 'back'); if (b) UI.button(ctx, b, '返回', UI.hover([b]) === b, { size: 30 }); }
+    } else {
+      U.text(ctx, TEXT.title, 1180, 420, 132, '#e9cf96', { bold: true, stroke: 'rgba(40,16,6,0.9)', strokeWidth: 8 });
+      U.text(ctx, TEXT.play, 1180, 560, 56, 'rgba(236,220,186,0.9)', { bold: true });
+      U.text(ctx, TEXT.date, 1180, 640, 30, 'rgba(236,220,186,0.6)');
+      this.titleZones().forEach((z, i) => UI.button(ctx, z, TEXT.menu[i].label, i === this.titleSel, { size: 46 }));
+    }
+    ctx.restore();
+  },
+  vtext(ctx, text, x, y, size, color, lh) {
+    Array.from(String(text)).forEach((ch, k) => U.text(ctx, ch, x, y + k * (lh || size + 6), size, color, { bold: true }));
+  },
+  drawOneSlip(ctx, s, x, y, w, h, hot) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(30,18,8,0.45)'; ctx.fillRect(x + 8, y + 10, w, h);
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, '#b69158'); g.addColorStop(0.5, '#d8bc82'); g.addColorStop(1, '#b69158');
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(90,58,28,0.5)'; ctx.lineWidth = 2;
+    for (let i = 1; i < 8; i++) { const xx = x + w * i / 8; ctx.beginPath(); ctx.moveTo(xx, y + 4); ctx.lineTo(xx, y + h - 4); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(240,220,170,0.85)'; ctx.fillRect(x + w / 2 - 36, y + 8, 72, h - 16);
+    ctx.fillStyle = '#7a3b22';
+    [26, h / 2 - 9, h - 52].forEach(dy => ctx.fillRect(x, y + dy, w, 18));
+    this.vtext(ctx, s.label, x + w / 2, y + 66, 29, '#7a1d12', 32);
+    this.vtext(ctx, s.sub, x + w / 2, y + h - 228, 19, '#5a3a1a', 22);
+    if (!s.sel) { ctx.fillStyle = 'rgba(70,58,44,0.38)'; ctx.fillRect(x, y, w, h); }
+    ctx.strokeStyle = hot && s.sel ? '#e9cf96' : 'rgba(60,36,16,0.9)';
+    ctx.lineWidth = hot && s.sel ? 6 : 3; ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+  },
+  drawMingshi(ctx) {
+    const slips = this.slipLayout();
+    U.text(ctx, '明 史', 960, 96, 64, '#e9cf96', { bold: true, stroke: 'rgba(40,16,6,0.9)', strokeWidth: 7 });
+    if (!this.unroll) {
+      const t = this.slipT || 0;
+      slips.forEach((s, i) => {
+        const k = U.easeOut((t - i * 0.35) / 1.1); if (k <= 0) return;
+        ctx.save(); ctx.globalAlpha = k;
+        this.drawOneSlip(ctx, s, s.x, s.y - (1 - k) * 720, s.w, s.h, i === this.slipSel);
+        ctx.restore();
+      });
+      const pts = slips.filter((s, i) => U.clamp((t - i * 0.35) / 1.1, 0, 1) >= 0.85).map(s => ({ x: s.cx, y: s.cy + 30 }));
+      if (pts.length > 1) {
+        ctx.save(); ctx.strokeStyle = '#a8201a'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(pts[0].x - 80, pts[0].y);
+        ctx.lineTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i], mx = (a.x + b.x) / 2;
+          ctx.quadraticCurveTo(mx, a.y + 28, b.x, b.y);
+        }
+        ctx.lineTo(pts[pts.length - 1].x + 80, pts[pts.length - 1].y);
+        ctx.stroke();
+        ctx.fillStyle = '#a8201a';
+        pts.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill(); });
+        ctx.restore();
+      }
+      U.text(ctx, '滚轮 / W / S / 上下键选卷，点选或按 F 打开', 960, 1032, 28, 'rgba(236,220,186,0.75)');
+      return;
+    }
+    const u = this.unroll, sel = slips[u.idx];
+    if (u.t < 2.2) {
+      const k = U.easeOut(u.t / 1.4);
+      slips.forEach((s, i) => {
+        if (i === u.idx) return;
+        const tx = s.cx + (s.cx - 960) * 1.7, ty = s.cy + (s.cy - 500) * 1.5 - 60;
+        ctx.save(); ctx.globalAlpha = 1 - k;
+        this.drawOneSlip(ctx, s, U.lerp(s.x, tx - s.w / 2, k), U.lerp(s.y, ty - s.h / 2, k), s.w, s.h, false);
+        ctx.restore();
+      });
+      const selX = U.lerp(sel.x, 960 - 105, k), selY = U.lerp(sel.y, 180, k), selW = U.lerp(sel.w, 210, k), midY = selY + 340;
+      const nb = j => {
+        if (j < 0 || j >= slips.length) return null;
+        const s = slips[j];
+        return { x: U.lerp(s.cx, s.cx + (s.cx - 960) * 1.7, k), y: U.lerp(s.cy + 30, s.cy + (s.cy - 500) * 1.5 - 60 + 30, k) };
+      };
+      ctx.save(); ctx.globalAlpha = 1 - k * 0.55; ctx.strokeStyle = '#a8201a'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      const L = nb(u.idx - 1), R = nb(u.idx + 1);
+      if (L) { ctx.beginPath(); ctx.moveTo(selX, midY); ctx.quadraticCurveTo((selX + L.x) / 2, midY + 30, L.x, L.y); ctx.stroke(); }
+      if (R) { ctx.beginPath(); ctx.moveTo(selX + selW, midY); ctx.quadraticCurveTo((selX + selW + R.x) / 2, midY + 30, R.x, R.y); ctx.stroke(); }
+      ctx.restore();
+      this.drawOneSlip(ctx, sel, selX, selY, selW, U.lerp(sel.h, 700, k), true);
+      return;
+    }
+    this.drawUnrolled(ctx, sel, (u.t - 2.2) / 8);
+  },
+  drawUnrolled(ctx, s, p) {
+    const k = U.clamp(p, 0, 1), e = U.easeOut(k);
+    const pw = 210 + (1240 - 210) * e, ph = 720, x = 960 - pw / 2, y = 180;
+    ctx.save();
+    ctx.fillStyle = 'rgba(202,166,107,0.97)'; ctx.fillRect(x, y, pw, ph);
+    ctx.strokeStyle = 'rgba(90,58,28,0.9)'; ctx.lineWidth = 3; ctx.strokeRect(x, y, pw, ph);
+    ctx.strokeStyle = 'rgba(90,58,28,0.4)'; ctx.lineWidth = 2;
+    for (let xx = x + 64; xx < x + pw - 8; xx += 64) { ctx.beginPath(); ctx.moveTo(xx, y + 6); ctx.lineTo(xx, y + ph - 6); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(122,59,34,0.65)'; ctx.lineWidth = 10;
+    [0.32, 0.62].forEach(f => { ctx.beginPath(); ctx.moveTo(x + 4, y + ph * f); ctx.lineTo(x + pw - 4, y + ph * f); ctx.stroke(); });
+    const rw = pw * e;
+    ctx.save(); ctx.beginPath(); ctx.rect(x + pw - rw, y, rw, ph); ctx.clip();
+    const pass = TEXT.passages[s.pass];
+    const cols = this.columnsOfText(pass.text, 12);
+    let cx = x + pw - 64;
+    this.vtext(ctx, pass.book.replace(/[《》 ·]/g, ''), cx, y + 54, 27, '#a8201a', 34);
+    cx -= 78;
+    for (const col of cols) { this.vtext(ctx, col.join(''), cx, y + 54, 36, '#4a2c12', 38); cx -= 84; }
+    ctx.restore();
+    if (rw > 4 && rw < pw - 4) {
+      const ex = x + pw - rw;
+      const g = ctx.createLinearGradient(ex, 0, ex + 26, 0);
+      g.addColorStop(0, 'rgba(60,36,16,0)'); g.addColorStop(0.5, 'rgba(60,36,16,0.55)'); g.addColorStop(1, 'rgba(60,36,16,0)');
+      ctx.fillStyle = g; ctx.fillRect(ex, y, 26, ph);
+    }
+    const ta = U.clamp((k - 0.15) / 0.5, 0, 1);
+    if (ta > 0 && rw > 300) {
+      ctx.save(); ctx.globalAlpha = ta * 0.92;
+      ctx.fillStyle = 'rgba(246,232,200,0.88)'; ctx.fillRect(x + 24, y + ph - 118, pw - 48, 94);
+      ctx.font = U.font(25);
+      U.wrap(ctx, pass.plain, pw - 90).slice(0, 3).forEach((l, j) => U.text(ctx, l, x + 48, y + ph - 92 + j * 32, 25, '#3a2a16', { align: 'left' }));
+      ctx.restore();
+    }
     ctx.restore();
   },
   // 屏幕上某个影人或某一点的位置（画 F 提示用）
@@ -559,6 +760,7 @@ Scenes.add('day7', {
   update(dt) {
     this.pt += dt;
     if (this.phase === 'report') {
+      if (Flow.player && Flow.near(this.lt.x, 240)) this.lt.face(Flow.player.x >= this.lt.x ? 1 : -1);   // 罗通面朝主人公（整包任务 一-2）
       if (Flow.near(this.lt.x, 150) && !Flow.busy()) {
         Flow.prompt(this.lt, TEXT.day7.hint);
         if (Keys.hit('act')) {
@@ -630,13 +832,12 @@ Scenes.add('ending', {
     ctx.save(); ctx.globalAlpha = 0.1 * ma * a;
     U.text(ctx, M[idx], 960, 540, 120, '#e8d3a0', { bold: true });
     ctx.restore();
+    let rx = 1870;   // 一对一对从右往左排：书名列、原文列、紧挨左边的译文列（整包任务 一-4：全部竖排）
     TEXT.passages.forEach((p, i) => {
+      const wdt = this.pairWidth(i);
       const k = U.clamp((t - 1 - i * 2.4) / 1.2, 0, 1);
-      if (k <= 0) return;
-      ctx.save(); ctx.globalAlpha = U.ease(k);
-      this.drawOriginal(ctx, i);
-      this.drawPlain(ctx, i);
-      ctx.restore();
+      if (k > 0) { ctx.save(); ctx.globalAlpha = U.ease(k); this.drawPair(ctx, i, rx); ctx.restore(); }
+      rx -= wdt;
     });
     if (this.ready()) {
       const z = this.zones(), hot = UI.hover(z);
@@ -645,37 +846,34 @@ Scenes.add('ending', {
       if (TEXT.credits) U.text(ctx, TEXT.credits, 1860, 1050, 20, '#8f96a8', { align: 'right' });   // CC BY 4.0 要注明作者
     }
   },
-  // 右半边竖排：从上到下、从右到左。每段前面一列是书名
-  COL: 18, CW: 58, SIZE: 42,
-  columnsOf(i) {
-    const chars = Array.from(TEXT.passages[i].text.replace(/……/g, '…')), cols = [];
-    for (let k = 0; k < chars.length; k += this.COL) cols.push(chars.slice(k, k + this.COL));
-    return cols;
+  // 全部竖排，一对一对从右往左：书名列、原文列、紧挨着它左边（译文列）
+  COL: 18, CW: 46, SIZE: 34,
+  columnsOfText(text, col) {
+    const chars = Array.from(String(text).replace(/……/g, '…')), cols = [];
+    for (let k = 0; k < chars.length; k += col) cols.push(chars.slice(k, k + col));
+    return cols.length ? cols : [['']];
   },
-  drawOriginal(ctx, i) {
-    let x = 1830;
-    for (let j = 0; j < i; j++) x -= (this.columnsOf(j).length + 1) * this.CW + 34;
-    const top = 120, p = TEXT.passages[i];
-    Array.from(p.book.replace(/[《》 ·]/g, '')).forEach((ch, k) => U.text(ctx, ch, x, top + k * 34, 28, '#d4573c', { bold: true }));   // 书名一列（小一点，朱色）
-    x -= this.CW;
-    const VERT = { '，': '︐', '。': '︒', '、': '︑', '…': '︙', '：': '︓' };
-    for (const col of this.columnsOf(i)) {
-      col.forEach((ch, k) => {
-        const y = top + k * (this.SIZE + 4);
-        if (VERT[ch]) U.text(ctx, VERT[ch], x + 12, y - 8, 30, '#e8c98a');
-        else U.text(ctx, ch, x, y, this.SIZE, '#e8c98a', { bold: true });
+  pairWidth(i) {
+    const p = TEXT.passages[i];
+    return this.CW + 12 + this.columnsOfText(p.text, this.COL).length * this.CW + 18 + this.columnsOfText(p.plain, this.COL).length * this.CW + 40;
+  },
+  drawPair(ctx, i, rightX) {
+    const p = TEXT.passages[i], top = 110;
+    const VERT = { '，': '︐', '。': '︒', '、': '︑', '…': '︙', '：': '︓', '；': '︔' };
+    let x = rightX;
+    const vcol = (text, size, color, lh) => {
+      Array.from(text).forEach((ch, k) => {
+        const y = top + k * lh;
+        if (VERT[ch]) U.text(ctx, VERT[ch], x + 10, y - 6, size - 6, color);
+        else U.text(ctx, ch, x, y, size, color, { bold: true });
       });
       x -= this.CW;
-    }
+    };
+    vcol(p.book.replace(/[《》 ·]/g, ''), 24, '#d4573c', 32);
+    x -= 12;
+    for (const col of this.columnsOfText(p.text, this.COL)) vcol(col.join(''), this.SIZE, '#e8c98a', 36);
+    x -= 18;
+    for (const col of this.columnsOfText(p.plain, this.COL)) vcol(col.join(''), 30, '#e6e0d2', 34);
+    return x;
   },
-  // 左半边横排白话
-  drawPlain(ctx, i) {
-    const p = TEXT.passages[i], x = 120, w = 780;
-    let y = 150;
-    for (let j = 0; j < i; j++) y += this.plainHeight(ctx, j);
-    U.text(ctx, p.book, x, y, 26, '#d4573c', { align: 'left', bold: true });
-    ctx.font = U.font(32);
-    U.wrap(ctx, p.plain, w).forEach((l, k) => U.text(ctx, l, x, y + 46 + k * 44, 32, '#e6e0d2', { align: 'left' }));
-  },
-  plainHeight(ctx, j) { ctx.font = U.font(32); return 46 + U.wrap(ctx, TEXT.passages[j].plain, 780).length * 44 + 40; },
 });
