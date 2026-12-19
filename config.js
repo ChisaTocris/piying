@@ -10,12 +10,9 @@ const CONFIG = {
   maxCanvasWidth: 1920,    // 画布里面最多画多宽：屏幕再大也不多画，省显卡（《皮影格斗》在甲电脑上掉到过每秒 11 帧）
 
   // ---- 皮影的样子（engine/puppet.js 读这几个）----
-  // rods：手臂上的两根签子画不画。bodyRod：身上中间那根画不画——不画（甲 12-04、12-19 都说过：观众看不到它）。
-  // 签子全程都在（这里不是格斗，不用“打起来隐去”）；rodStart = 签子多深（1 = 《皮影格斗》选人画面的深浅），
-  // 甲 12-19 要“稍微淡化”，所以比《皮影格斗》的 1.3 淡。签子本身细，越往下越淡（drawRods）。
-  // rodDrop：签子从脚底往下再画多长（乘 H），画到那儿就淡没了。
+  // 两根手签和一根主签伸到戏台下沿。rodStart 调整杆影深浅。
   // knots 关节线结；rivets 关节铜钉；flutter 袖口冠带飘；sprites 部件先存成小图（快）
-  puppet: { rods: true, bodyRod: false, knots: false, rivets: true, flutter: false, sprites: true, rodStart: 0.75, rodDrop: 0.55 },
+  puppet: { rods: true, bodyRod: true, knots: false, rivets: true, flutter: false, sprites: true, rodStart: 1.15, rodFloor: 1040 },
 
   // ---- 守卒（玩家）走多快（像素/秒）----
   walkSpeed: 330,

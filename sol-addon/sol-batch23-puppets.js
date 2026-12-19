@@ -13,45 +13,39 @@ const SolCast = (() => {
       });
       if(sash) p.band([[-23,-30],[24,-33]],7,sash,true);
       if(!armor) return;
-      const bottom = {command:23,spear:11,bow:-12,gun:2}[armor];
+      const bottom = {command:23,spear:11,bow:-12,gun:2,shield:5}[armor];
       const plate = [[-19,-86],[-4,-92],[14,-86],[24,-76],[22,bottom],[0,bottom+4],[-23,bottom]];
-      p.shape(plate,armor==='command'?[113,100,73,1]:grey,{sharp:true,line:1.8});
+      p.shape(plate,[52,57,59,1],{sharp:true,line:1.8});
       p.inside(plate,()=>{
-        for(let y=-84;y<=bottom;y+=8) for(let x=-24+(y%16===4?4:0);x<=24;x+=8)
-          p.line([[x,y],[x+1,y+4],[x+4,y+6],[x+7,y+4],[x+8,y]],0.9,{color:dark});
+        for(let y=-87,row=0;y<bottom;y+=11,row++) for(let x=-24+row%2*4;x<=25;x+=8) {
+          p.shape([[x,y],[x+3,y+2],[x+4,y+6],[x+2,y+11],[x,y+14],[x-2,y+11],[x-4,y+6],[x-3,y+2]],grey,{line:0.65});
+          p.line([[x-0.8,y+3],[x-1,y+9],[x,y+11]],0.7,{color:[186,184,168,1]});
+        }
+        for(let y=-84;y<bottom;y+=11) p.line([[-26,y],[26,y]],0.95,{color:[135,91,57,1]});
       },true);
       if(armor==='command') {
-        p.shape([[-35,-79],[-20,-88],[-8,-79],[-10,-66],[-34,-61]],gold,{line:1.4});
         p.band([[-22,-32],[23,-34]],6,gold,true);
       }
     }};
   }
-  function sleeve(original,color,length,wide,armored) {
+  function sleeve(original,color,length,wide) {
     return {box:original.box,draw(p) {
       const outline=p.limb(length,wide?9:8,wide?7:5.5,0.4);
       p.shape(outline,color,{sharp:true,line:1.35});
       p.inside(outline,()=>{
         p.line([[0,6],[0,length-4]],0.9,{color:dark});
-        if(armored) for(let y=7;y<=25;y+=5) p.band([[-8,y],[8,y+1]],3.5,grey);
       },true);
     }};
   }
   function bareHead(old) {
-    return {scale:1.25,box:[-36,-86,76,115],draw(p) {
-      p.shape([[-20,-52],[-22,-37],[-18,-16],[-8,-5],[3,-6],[13,-12],[17,-22],[24,-27],[17,-32],[14,-48],[5,-59]],skin,{line:1.65});
-      const hair=old?wool:dark;
-      p.shape([[-24,-27],[-28,-46],[-21,-61],[-7,-68],[8,-65],[17,-52],[7,-45],[-4,-49],[-10,-37],[-17,-27]],hair,{line:1.5});
-      p.shape([[-20,-63],[-27,-73],[-20,-78],[-13,-72],[-12,-64]],hair,{line:1.2});
-      p.line([[5,-34],[13,-35]],1.6,{color:dark}); p.line([[10,-20],[16,-20]],1,{color:dark});
-      if(old) p.shape([[-5,-18],[5,-16],[17,-20],[11,-5],[3,9],[-7,0]],wool,{line:1.3});
-    }};
+    return Puppets.head({old,faceColor:skin,hair:old?wool:dark,beard:old?'short':null,beardColor:wool});
   }
   function variant(base,name,color,armor,head,sash) {
     const d={...base,name,parts:{...base.parts}};
     Object.defineProperty(d,'poses',{get:()=>base.poses});
     d.parts['身']=coat(color,armor,sash);
-    d.parts['上臂']=sleeve(base.parts['上臂'],color,46,!!sash,armor==='command'||armor==='spear');
-    d.parts['下臂']=sleeve(base.parts['下臂'],color,42,!!sash,false);
+    d.parts['上臂']=sleeve(base.parts['上臂'],color,46,!!sash);
+    d.parts['下臂']=sleeve(base.parts['下臂'],color,42,!!sash);
     if(head) d.parts['头']=head;
     return d;
   }
@@ -61,15 +55,20 @@ const SolCast = (() => {
   const foot=variant(player,'solMingSpear',red,'spear');
   const archer=variant(player,'solMingBow',red,'bow');
   const gunner=variant(player,'solMingGun',[151,56,44,1],'gun');
+  const shield=variant(player,'solMingShield',red,'shield');
   const command=variant(rider,'solYangJun',red,'command',player.parts['头']);
   const elder=variant(player,'solElder',brown,null,bareHead(true),dark);
   const child=variant(player,'solChild',[132,107,66,1],null,bareHead(false),brown);
   function falling(ctx,a) { Puppet.draw(ctx,a.inst,a.x,a.y,a.facing,{scale:a.scale,alpha:a.alpha,fall:a.solFall||0,flash:a.solFlash||0,rodShow:a.rodShow}); }
-  [player,PUPPETS.laojun,PUPPETS.junshi].forEach(d=>{d.parts['身']=coat(red);d._rev=(d._rev||0)+1;});
-  archer.draw=falling; foot.draw=falling; gunner.draw=falling;
+  [player,PUPPETS.laojun,PUPPETS.junshi].forEach(d=>{
+    d.parts['身']=coat(red);
+    d.parts['上臂']=sleeve(d.parts['上臂'],red,46,false);
+    d.parts['下臂']=sleeve(d.parts['下臂'],red,42,false);
+    d._rev=(d._rev||0)+1;
+  });
+  archer.draw=falling; foot.draw=falling; gunner.draw=falling; shield.draw=falling;
   const enemyDraw=enemy.draw;
   enemy.draw=function(ctx,a,now,light){if(a.solFall>0) falling(ctx,a); else enemyDraw.call(this,ctx,a,now,light);};
-  LOOK.bodyRod=false;
 
   const baseMotion = Motion.step;
   const walkingActs = new Set(['walk','carry','spearWalk','stride','charge','stand']);
@@ -93,5 +92,5 @@ const SolCast = (() => {
     pose.legF1 = swing.angle; pose.legB1 = -swing.angle;
     pose.legF2 = -Math.max(0,swing.velocity) * 0.074; pose.legB2 = Math.min(0,swing.velocity) * 0.074;
   };
-  return {archer,gunner,foot,command,elder,child,enemy,rider:enemyRider};
+  return {archer,gunner,foot,shield,command,elder,child,enemy,rider:enemyRider};
 })();

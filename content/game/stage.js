@@ -938,7 +938,7 @@ const SET = {
     roof(gx, T - 218, 500, 70);
     ctx.fillStyle = dark; ctx.fillRect(gx - 135, T - 298, 270, 42); ctx.strokeRect(gx - 135, T - 298, 270, 42);
     roof(gx, T - 298, 380, 66);
-    plaque(gx, T - 168, 270, 56, '居庸关', 40);
+    plaque(gx, T - 336, 270, 40, '居庸关', 31);
     // 城墙上插旗：三面燕尾旗，不写字，随风轻轻摆
     const flag = (fx, fy) => {
       ctx.strokeStyle = wood; ctx.lineWidth = 5;
@@ -958,7 +958,6 @@ const SET = {
       ctx.beginPath(); ctx.moveTo(fx + 4, fy + 14); ctx.lineTo(fx + 128, fy + 24 + sw); ctx.stroke();
     };
     flag(1010, T - 238); flag(2050, T - 238); flag(2440, T - 238);
-    flag(gx, T - 330);
     // 城楼前一道栏杆：城头上的人站在栏杆后（栏杆在人前面一点点，z 比人小，画在人后，这里只画台基沿）
     ctx.strokeStyle = L.wallLine; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(bx - 10, T - 118); ctx.lineTo(bx + bw + 10, T - 118); ctx.stroke();

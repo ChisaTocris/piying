@@ -36,7 +36,7 @@ const DAY1 = {
   asks: {
     // 1b：只问当归身（各书一致）。真答《脾胃论》“當歸身（和血養血）”，《医经小学》“身還養血”；假答“破血”没有一家说身破血
     yao: { q: '当归身入药，管什么？', right: '和血养血。', fake: '破血。', checked: true },
-    // 3：李白《将进酒》，《河岳英灵集》《乐府诗集》《分类补注李太白诗》同句。教书先生这一拨设成接不上（方向文件）
+    // 3：李白《将进酒》，《河岳英灵集》《乐府诗集》《分类补注李太白诗》同句。
     shu: { q: '古来圣贤——', right: '皆寂寞，惟有饮者留其名。', fake: '古来圣贤……', checked: true },
     // 4：不考学问，照实答（家传，十月初二敕）
     wei: { q: '从哪个卫所来？往哪去？' },
@@ -54,7 +54,7 @@ const DAY1 = {
       asks: ['yao', 'shu', 'wei'], fit: ['yao'], reply: { yao: 'right' }, stuckAsk: ['医者', '这……我只懂药。'],
       verdict: '放入', after: '派人押送赴京', go: 'in' },
     { who: '教书先生', cast: [['xiansheng']], self: '教书先生。',
-      asks: ['shu', 'wei', 'yao'], fit: ['shu'], reply: { shu: 'fake' }, stuckAsk: ['教书先生', '这……我不知道。'], stuckFake: ['教书先生', '我不知道。', 'shrink'],
+      asks: ['shu', 'wei', 'yao'], fit: ['shu'], reply: { shu: 'right' }, stuckAsk: ['教书先生', '这……我只懂书。'],
       verdict: '报上去', go: 'in', wrong: { 放入: ['老军', '照敕，不许一概放入。'] } },
     { who: '军士', cast: [['junshi']], self: '宣府守城的军士。',
       asks: ['yao', 'wei', 'shu'], fit: ['wei'], reply: { wei: '宣府守城太苦，我带着家小逃回来了。' }, stuckAsk: ['军士', '我只知道从宣府守城逃回来。'],
@@ -259,6 +259,7 @@ const Day1Scene = {
     this.goal = null;
     Flow.control = false; Flow.hint('');
     me.face(luo.x > me.x ? 1 : -1);
+    luo.face(me.x > luo.x ? 1 : -1);
     for (const [who, text] of DAY1.report.lines) yield* this.talk(who === '罗通' ? luo : me, who, text);
     yield* SceneKit.wait(this, 0.6);
   },
@@ -294,7 +295,7 @@ const Day1Scene = {
 
   // 中景：正常大小，从山石后面（x 小于 Stage.P.hide.x）走出来，走到关下站定。两个人时步兵在前（靠关门）
   *walkNear(v) {
-    const P = Stage.P, spots = v.cast.length > 1 ? [P.below.x + 80, P.below.x - 130] : [P.below.x];
+    const P = Stage.P, spots = v.cast.length > 1 ? [P.below.x - 100, P.below.x - 300] : [P.below.x];
     let left = v.cast.length;
     const g = v.cast.map(([name, prop], i) => {
       const m = this.member(name, prop, { layer: 'mid', x: P.hide.x - 120 - i * 190, y: Stage.GROUND, facing: 1, z: 30 + i }, 0);

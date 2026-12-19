@@ -1,11 +1,7 @@
 // =============================================================
 // 皮影人：所有人物共用的骨架和画法。
-// 从《皮影格斗》engine/puppet.js 复制来（2026-12-19）。这个项目里改了的只有三处，其余原样：
-//   1. 签子画到哪为止：原来画到戏台下沿（THEME.curtain），现在画到这个影人脚底往下 rodDrop × H（config.js 的 puppet.rodDrop），
-//      城头上的人签子不会一直拖到地面；不再“打起来隐去”、也不再“动得快就淡掉”（那是格斗用的），全程都在，
-//      只按“越往下越淡”画，深浅看 config.js 的 rodStart。
-//   2. 默认的样子（LOOK）跟着 config.js：身上中间那根签子不画，手臂上两根画、淡。
-//   3. 胯上（legF1、legB1）不画铜钉：长袍胯上露出两颗钉，像扣子。
+// 从《皮影格斗》engine/puppet.js 复制后调整。三根签子到戏台下沿，深浅由 config.js 控制。
+// 胯上（legF1、legB1）不画铜钉，避免长袍胯部看起来有两颗扣子。
 // 影人怎么上台、走、换动作，见 content/game/stage.js 的 Actor 和《接口.md》第 4 节。
 // -------------------------------------------------------------
 // 一个人物由十来块平面部件拼成：头、身、上臂、下臂、手、大腿、小腿、脚、武器。
@@ -554,7 +550,7 @@ const Puppet = {
     const show = (opt.rodShow === undefined ? 1 : opt.rodShow) * LOOK.rodStart;
     if (LOOK.rods && !this.noRods && opt.rods !== false && show > 0.01 && alpha >= 0.6 && !(opt.fall >= 1)) {
       // 签子画到脚底往下 rodDrop × H 为止（跟着这个影人放大缩小）
-      const to = opt.rodsTo !== undefined ? opt.rodsTo : y + LOOK.rodDrop * RULER_H * (opt.scale || 1);
+      const to = opt.rodsTo ?? LOOK.rodFloor ?? y + LOOK.rodDrop * RULER_H * (opt.scale || 1);
       this.drawRods(ctx, inst, M, sc, x, y, facing, alpha * (1 - (opt.fall || 0)) * show, to);
     }
     ctx.restore();
@@ -603,7 +599,7 @@ const Puppet = {
 
   // 签子：真的皮影靠三根细杆举着演，身上一根（主杆），两只手各一根（手杆），杆子的影子也落在幕布上。
   // 三根杆往下收拢到演的人手里；画到幕布的下边为止。
-  // 身上那一根现在不画（config.js 的 puppet.bodyRod）：用户 2026-12-04 说，控制身体的那一根观众看不到，控制手的两根看得到。
+  // 主签接在胸口，两根手签接在手腕。
   // 画法（2026-12-03 改的。原来是三根实线一直拉到台底，太占地方；影人一出招，线跟着甩，太硬）：
   //   · 细、淡，而且越往下越淡——杆子越往下离幕布越远，影子本来就越虚；
   //   · 动得快的那一根自动淡掉，停稳了再慢慢显出来——真的细杆子一晃就看不清；
@@ -615,7 +611,7 @@ const Puppet = {
     const hip = this.hipHeight(inst);
     const at = (j, px, py) => { const m = M[j]; return [(m[0] * px + m[2] * py + m[4]) * sc, (m[1] * px + m[3] * py + m[5] - hip) * sc]; };
     const bottom = floor - y;                                   // 幕布下边离脚底多远（跳起来时更远）
-    const RODS = [['head', -2, 6, 1.9], ['handF', 0, 6, 1.4], ['handB', 0, 6, 1.4]];   // 挂在哪个关节、关节旁边哪一点、多粗
+    const RODS = [['body', -4, -82, 2.5], ['handF', 0, 6, 1.9], ['handB', 0, 6, 1.9]];
     const tops = RODS.map(([j, px, py]) => at(j, px, py));
     // 每根杆子的上头在幕布上的位置，和上一帧比，就知道它动得多快
     const tick = (typeof Input !== 'undefined' && Input.tick) || 0;
@@ -634,16 +630,16 @@ const Puppet = {
     ctx.filter = 'none';
     ctx.lineCap = 'round';
     RODS.forEach((rod, i) => {
-      if (i === 0 && !LOOK.bodyRod) return;                     // 身上那一根不画
+      if (i === 0 && !LOOK.bodyRod) return;
       const a = tops[i], k = alpha * R.vis[i], w = rod[3];
       if (a[1] >= bottom || k < 0.02) return;
       const t = (bottom - a[1]) / (hand[1] - a[1]);             // 只画到幕布下边
-      const bx = a[0] + (hand[0] - a[0]) * t;
-      const top = Math.min(1, 0.42 * k);
+      const bx = a[0] + (hand[0] - a[0]) * t + (i - 1) * 19 * sc;
+      const top = Math.min(1, 0.80 * k);
       const g = ctx.createLinearGradient(a[0], a[1], bx, bottom);                        // 上头深，越往下越淡
       g.addColorStop(0, 'rgba(46,24,12,' + top.toFixed(3) + ')');
-      g.addColorStop(0.45, 'rgba(46,24,12,' + (top * 0.5).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(46,24,12,' + (top * 0.1).toFixed(3) + ')');
+      g.addColorStop(0.45, 'rgba(46,24,12,' + (top * 0.84).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(46,24,12,' + (top * 0.66).toFixed(3) + ')');
       ctx.strokeStyle = g;
       ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(bx, bottom);
       ctx.globalAlpha = 1; ctx.lineWidth = Math.max(0.9, w * sc); ctx.stroke();

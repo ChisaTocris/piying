@@ -208,11 +208,24 @@
   function attachSilhouette(a, item, scene) {
     const draw = (ctx) => {
       const gun = item === 'handCannon';
-      const pt = gun ? Puppets.hand(a,'F') : Puppets.pointOf(a,'body',-9,-34);
+      const shield = item === 'shield';
+      const pt = gun ? Puppets.hand(a,'F') : shield ? Puppets.hand(a,'B') : Puppets.pointOf(a,'body',-9,-34);
       if (!pt || a.visible === false) return;
       ctx.save();
       ctx.translate(pt.x,pt.y); ctx.scale(pt.f*pt.sc,pt.sc);
       ctx.lineCap='round'; ctx.lineJoin='round'; ctx.globalCompositeOperation='multiply';
+      if (shield || item === 'quiver') {
+        ctx.strokeStyle='#463020'; ctx.lineWidth=2.5;
+        if (shield) {
+          ctx.fillStyle='#875835'; ctx.beginPath(); ctx.ellipse(3,10,35,39,0,0,2*Math.PI);ctx.fill();ctx.stroke();
+          ctx.strokeStyle='#c39c58';ctx.beginPath();ctx.ellipse(3,10,29,33,0,0,2*Math.PI);ctx.stroke();
+          ctx.fillStyle='#c39c58';ctx.beginPath();ctx.arc(3,10,7,0,2*Math.PI);ctx.fill();
+        } else {
+          ctx.rotate(0.27);ctx.fillStyle='#6f3f2c';ctx.fillRect(-15,-6,19,53);ctx.strokeRect(-15,-6,19,53);
+          for (const x of [-12,-6,0]) {ctx.beginPath();ctx.moveTo(x,-4);ctx.lineTo(x,-31);ctx.stroke();}
+        }
+        ctx.restore();return;
+      }
       ctx.strokeStyle='#423022'; ctx.lineWidth=8; ctx.beginPath();
       if (gun) { ctx.moveTo(-15,5); ctx.lineTo(60,-6); }
       else { ctx.moveTo(11,-12); ctx.quadraticCurveTo(-23,10,-54,43); }
@@ -238,10 +251,11 @@
     const lead=Stage.actor(SolCast.command,{x,y:y+10,scale:0.88,act:'rideWalk',z:36});
     lead.walkTo(3060,213); equip(lead,'changmao'); attachSilhouette(lead,'saber');
     const foot=[0,1,2].map(i=> {
-      const bow=i===2;
-      const a=Stage.actor(bow?SolCast.archer:SolCast.foot,{x:x-112-i*110,y:y+16+i*12,scale:0.78,act:bow?'walk':'spearWalk',z:37+i});
-      equip(a,bow?'gong':'changmao');
-      if (!bow) attachSilhouette(a,'saber');
+      const def=[SolCast.foot, SolCast.shield, SolCast.archer][i];
+      const a=Stage.actor(def,{x:x-112-i*110,y:y+16+i*12,scale:0.78,act:i===0?'spearWalk':'walk',z:37+i});
+      if (i===0) equip(a,'changmao');
+      if (i===1) { attachSilhouette(a,'saber'); attachSilhouette(a,'shield'); }
+      if (i===2) { equip(a,'gong'); attachSilhouette(a,'quiver'); }
       a.walkTo(3040-i*25,188-i*5);return a;
     });
     return [lead,...foot];
