@@ -50,7 +50,7 @@ const SolNight = (() => {
   scene.start = function() {
     start.call(this);
     this.solSegment = 0;
-    this.solShots = []; this.solMarks = []; this.solHits = [];
+    this.solShots = []; this.solMarks = []; this.solHits = []; this.solFallenRiders = [];
     this.solArrowIndex = [0, 0]; this.solVolley = -1; this.solHoof = 0;
     this.solHelpCount = 0; this.solBot = null;
     this.solLuoMoved = false;

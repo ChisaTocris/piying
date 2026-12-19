@@ -665,6 +665,7 @@ const Puppets = (function () {
     ctx.imageSmoothingQuality = 'low';
     ctx.drawImage(st.canvas, 0, 0, st.canvas.width, st.canvas.height, -HAX * sc, -HAY * sc, HW * sc, HH * sc);
     ctx.restore();
+    if (a.riderless) return;
     // 鞍上那一点 → 人的胯
     const m = H.M.front, sx = 4, sy = -20;
     const qx = m[0] * sx + m[2] * sy + m[4], qy = m[1] * sx + m[3] * sy + m[5];

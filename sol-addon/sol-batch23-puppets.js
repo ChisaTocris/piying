@@ -69,13 +69,7 @@ const SolCast = (() => {
   archer.draw=falling; foot.draw=falling; gunner.draw=falling;
   const enemyDraw=enemy.draw;
   enemy.draw=function(ctx,a,now,light){if(a.solFall>0) falling(ctx,a); else enemyDraw.call(this,ctx,a,now,light);};
-  const horseDraw=rider.draw;
-  function mounted(ctx,a,now,light) {
-    if(!(a.solFall>0)) return horseDraw.call(this,ctx,a,now,light);
-    ctx.save();ctx.translate(a.x,a.y);ctx.rotate(-a.facing*0.47*a.solFall);ctx.scale(1,1-0.57*a.solFall);ctx.translate(-a.x,-a.y);
-    try {horseDraw.call(this,ctx,a,now,light);} finally {ctx.restore();}
-  }
-  enemyRider.draw=mounted;command.draw=mounted;LOOK.bodyRod=false;
+  LOOK.bodyRod=false;
 
   const baseMotion = Motion.step;
   const walkingActs = new Set(['walk','carry','spearWalk','stride','charge','stand']);

@@ -42,7 +42,7 @@
         if (ar.cool>0 || ar.a.solDown) continue;
         ar.cool=3.3+i*0.45;
         const n=this.solArrowIndex[0]++;
-        const active=this.group.filter(a=>!a.solDown);
+        const active=this.group.filter(a=>!a.solDown && !a.riderless);
         const target=active[n%active.length];
         if (!target) continue;
         ar.a.face(target.x>=ar.a.x?1:-1);
@@ -57,7 +57,7 @@
       this.solHoof-=dt;
       if (this.solHoof<=0) { this.solHoof=0.82; cue('hooves',0.39); }
     }
-    for (const a of [...this.archers.map(ar=>ar.a),...this.group]) {
+    for (const a of [...this.archers.map(ar=>ar.a),...this.group,...(this.solFallenRiders || [])]) {
       a.solDraw=Math.max(0,(a.solDraw||0)-dt);
       if (a.solDown) {
         a.solFall=Math.min(1,a.solFall+dt*4);
@@ -65,7 +65,7 @@
         if (a.solFall===1) a.hold=true;
       } else if (this.playing && this.group.includes(a) && !a.walk) {
         const mounted=a.def.family==='rider';
-        a.walkTo(a.x>a.solHome+15?a.solHome-65:a.solHome+82,mounted?55:43);
+        a.walkTo(a.x>a.solHome+15?a.solHome-108:a.solHome+122,mounted?112:43);
         a.act=mounted?'rideWalk':'spearWalk';
       }
     }
@@ -73,9 +73,15 @@
       shot.t+=dt;
       if (shot.t<shot.dur) continue;
       const a=shot.actor;
-      const hit=a && !a.solDown && Math.abs(a.x-shot.tx)<80;
+      const hit=a && !a.solDown && !a.riderless && Math.abs(a.x-shot.tx)<80;
       if (hit) {
-        a.walk=null; a.drive=0; a.act='slip'; a.solDown=true; a.solFall=0; a.solFlash=1;
+        let fallen = a;
+        if (a.def.family === 'rider') {
+          a.riderless = true;
+          fallen = this.put(SolCast.enemy, {x:a.x-28*a.facing,y:a.y,scale:a.scale,facing:a.facing,z:a.z-0.1});
+          (this.solFallenRiders ||= []).push(fallen);
+        }
+        fallen.walk=null; fallen.drive=0; fallen.act='slip'; fallen.solDown=true; fallen.solFall=0; fallen.solFlash=1;
         const bow=this.archers.find(ar=>ar.a===a);
         if (bow) bow.g.visible=false;
         this.solHits.push({x:shot.tx,y:shot.ty,side:shot.side,age:0});
