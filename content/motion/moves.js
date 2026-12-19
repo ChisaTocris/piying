@@ -22,6 +22,10 @@
   M.moves.charge   = gait(32, 50, 0, 14);     // 端矛冲：身子前倾
   M.moves.robe     = gait(16, 20, 6, 3);      // 长衣的人：步子小
   M.moves.official = gait(13, 16, 4, 2);      // 罗通：慢、稳，步子不大
+  // 来人三个人的走路要有分别（甲方动作清单第二批）：同速 175 下靠步幅/摆臂分人，快慢一致、脚不打滑
+  M.moves.yizhe      = gait(18, 24, 7, 4);     // 医者：步子稳，身子略前倾（急着给人看病）
+  M.moves.xiansheng  = gait(12, 15, 5, 0);     // 教书先生：小步迟疑，不前倾
+  M.moves.junshi     = gait(25, 34, 15, 5);    // 宣府军士：当兵的大步，胳膊摆得开
   M.moves.runSpeed = 440;                     // 每秒走多少像素以上算跑（玩家走路 330 不算跑；原来 280 会让正常走路摆成跑步的大步）
 
   // 拿着东西时那只手不跟着摆（摆幅乘这个数）
@@ -116,8 +120,9 @@
     }
     if (a.moving && fam !== 'rider' && (!seg || act === 'pose' || act === 'turn')) {
       // 走：相位跟着真走的距离走，所以脚落地不打滑
-      let g = fam === 'robe' ? M.moves.robe : fam === 'official' ? M.moves.official
-        : (act === 'carry' || base === 'carry') ? M.moves.carry : act === 'charge' ? M.moves.charge : (base === 'spear' ? M.moves.spear : M.moves.walk);
+      let g = (act === 'carry' || base === 'carry') ? M.moves.carry : act === 'charge' ? M.moves.charge : (base === 'spear' ? M.moves.spear : (
+        d.name === 'junshi' ? M.moves.junshi : d.name === 'yizhe' ? M.moves.yizhe : d.name === 'xiansheng' ? M.moves.xiansheng
+        : fam === 'robe' ? M.moves.robe : fam === 'official' ? M.moves.official : M.moves.walk));
       if (fam === 'man' && act !== 'carry' && base !== 'spear' && st.speed > M.moves.runSpeed) g = M.moves.run;
       const ph = (a.step || 0) / (g.stride * k) * Math.PI * 2, s = Math.sin(ph), c = Math.cos(ph);
       const arm = g.arm * (ARM[base] === undefined ? 1 : ARM[base]);
@@ -162,6 +167,11 @@
     if (fam === 'rider') {                                         // 骑在马上：跟着马一颠一颠
       const h = st.horseSpeed || 0;
       add = Object.assign(add || {}, { body: (add && add.body || 0) + (h > 1 ? 1.2 * Math.sin((a.step || 0) / (300 * k) * Math.PI * 4) : 0) });
+      // 拨马回头的那 0.9 秒：人先拽缰往回带（头跟着缰绳的方向走、身子一拧），马在下面小步挪
+      if (st.hTurn !== undefined && st.hTurn < 0.9) {
+        const e = Math.sin(Math.PI * st.hTurn / 0.9);
+        add = Object.assign(add || {}, { body: (add.body || 0) + 3 * e, head: -5 * e, armF1: (add.armF1 || 0) + 8 * e, armB1: (add.armB1 || 0) - 6 * e });
+      }
     }
     applyPose(P, pose, speed, add, dt, st);
     // 签子（牵着影人的杆）：两根在手上、从下方伸上去（身上那根甲方定了不画，config.js 的 bodyRod）。
@@ -184,8 +194,18 @@
     const h = st.horse || (st.horse = {});
     const v = st.speed;
     st.horseSpeed = v;
+    // 拨马回头：朝向一翻面，给 0.9 秒原地小步挪着转（整匹马真掉头要改 puppets.js 的画法，归甲方；动作这边先垫步态）
+    if (st.hFace === undefined) st.hFace = a.facing;
+    if (a.facing !== st.hFace) { st.hFace = a.facing; st.hTurn = 0; }
+    const turning = st.hTurn !== undefined && st.hTurn < 0.9;
+    if (st.hTurn !== undefined) st.hTurn += dt;
     let want;
-    if (a.moving || v > 5) {
+    if (turning) {
+      const e = Math.sin(Math.PI * st.hTurn / 0.9), ph = st.t * 8, q = Math.PI / 2;
+      const leg = p => [10 * e * Math.sin(p), -26 * e * Math.max(0, Math.cos(p))];
+      const [hF1, hF2] = leg(ph), [fF1, fF2] = leg(ph + q), [hB1, hB2] = leg(ph + 2 * q), [fB1, fB2] = leg(ph + 3 * q);
+      want = { fF1, fF2, fB1, fB2, hF1, hF2, hB1, hB2, front: 3 * e * Math.sin(ph), rear: -3 * e * Math.sin(ph + 0.6), head: 10 * e - 3 };
+    } else if (a.moving || v > 5) {
       const g = M.moves.horseWalk, ph = (a.step || 0) / (g.stride * k) * Math.PI * 2, q = Math.PI / 2;
       const leg = p => [g.amp * Math.sin(p), -g.knee * Math.max(0, Math.cos(p))];
       const [hF1, hF2] = leg(ph), [fF1, fF2] = leg(ph + q), [hB1, hB2] = leg(ph + 2 * q), [fB1, fB2] = leg(ph + 3 * q);
