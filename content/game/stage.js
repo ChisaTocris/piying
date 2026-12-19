@@ -896,6 +896,8 @@ const SET = {
     ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.beginPath();   // 左山：从关沟边升起来，接城墙左头（x 约 820）
     ctx.moveTo(270, G); ctx.lineTo(370, T - 215); ctx.lineTo(520, T - 175); ctx.lineTo(690, T - 95); ctx.lineTo(826, T); ctx.lineTo(826, G); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = Stage.mix('near', 'ink', 0.35, 0.35);   // 左山向阳面再暗一面，有棱角
+    ctx.beginPath(); ctx.moveTo(430, G); ctx.lineTo(520, T - 175); ctx.lineTo(700, T - 95); ctx.lineTo(700, G); ctx.closePath(); ctx.fill();
     ctx.beginPath();   // 右山：接城墙右头
     ctx.moveTo(2380, G); ctx.lineTo(2510, T - 110); ctx.lineTo(2630, T - 185); ctx.lineTo(2764, T - 225); ctx.lineTo(2764, G); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = Stage.rgba('glow', this.cutAlpha() * 0.45); ctx.lineWidth = 1.8;   // 山上几道皴
@@ -933,9 +935,9 @@ const SET = {
       ctx.beginPath(); ctx.moveTo(cx - w / 2 + 34, y + 2); ctx.lineTo(cx + w / 2 - 34, y + 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(cx - w * 0.2, y - hgt + 4); ctx.lineTo(cx + w * 0.2, y - hgt + 4); ctx.stroke();
     };
-    roof(gx, T - 218, 560, 62);
-    ctx.fillStyle = dark; ctx.fillRect(gx - 150, T - 268, 300, 42); ctx.strokeRect(gx - 150, T - 268, 300, 42);
-    roof(gx, T - 268, 420, 56);
+    roof(gx, T - 218, 500, 70);
+    ctx.fillStyle = dark; ctx.fillRect(gx - 135, T - 298, 270, 42); ctx.strokeRect(gx - 135, T - 298, 270, 42);
+    roof(gx, T - 298, 380, 66);
     plaque(gx, T - 168, 270, 56, '居庸关', 40);
     // 城墙上插旗：三面燕尾旗，不写字，随风轻轻摆
     const flag = (fx, fy) => {

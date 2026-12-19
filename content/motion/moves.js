@@ -29,9 +29,9 @@
   M.moves.runSpeed = 440;                     // 每秒走多少像素以上算跑（玩家走路 330 不算跑；原来 280 会让正常走路摆成跑步的大步）
 
   // 拿着东西时那只手不跟着摆（摆幅乘这个数）
-  const ARM = { idle: 1, carry: 0.1, banner: 0.1, placard: 0.1, spear: 0.25, charge: 0, torch: 0.15, ride: 0 };
+  const ARM = { idle: 1, carry: 0.1, banner: 0.1, placard: 0.1, spear: 0.25, charge: 0, torch: 0.15, ride: 0, bow: 0.15 };
   // 拿着哪样景片，平时摆哪个姿势（景片由 content/game/puppets.js 告诉影人：actor._carry）
-  const HOLD = { tong: 'carry', longqi: 'banner', jiapai: 'placard', changmao: 'spear', huoba: 'torch' };
+  const HOLD = { tong: 'carry', longqi: 'banner', jiapai: 'placard', changmao: 'spear', huoba: 'torch', gong: 'bow' };
 
   // ---- 一段段的动作 ----
   M.moves.shout  = { segs: [{ t: 0.18, pose: 'shout1', speed: 0.3 }, { t: 2.2, pose: 'shout', speed: 0.16 }, { t: 0.6, pose: 'base', speed: 0.1 }] };   // 手先抬，身子跟上喊完；停 2.2 秒等玩家看对话卡，再落稳

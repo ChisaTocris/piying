@@ -74,6 +74,28 @@ const NightScene = {
     Sfx.amb(['windNight', 'enemy']);
     this.luo = this.put('luotong', { x: P.luotong.x, y: Stage.TOP, facing: -1, z: 21 });
     this.laojun = this.put('laojun', { x: P.laojun.x, y: Stage.TOP, facing: -1, z: 19 });
+    // 城头弓手两个（整包任务 三-3）：拿弓往关下射；关下敌兵也回射。弓箭对射标“演绎”（史料写火器击却之）
+    this.archers = [1180, 2020].map((x, i) => {
+      const a = this.put('shouzu', { x, y: Stage.TOP, facing: -1, z: 20 });
+      const g = this.put('gong', { x, y: Stage.TOP, z: 21 }); g.holder = a;
+      return { a, g, cool: 1 + i * 0.9 };
+    });
+    // 白发老人、小孩也提桶浇（军民协守）；身份用“留关协守”的军余家小，浇水标“演绎”（整包任务 三-5）
+    this.helpers = [
+      { a: this.put('laojun', { x: 1860, y: Stage.TOP, facing: -1, z: 20 }), seg: 1, cool: 3 },
+      { a: this.put('shouzu', { x: 2280, y: Stage.TOP, facing: -1, z: 20, scale: 0.58 }), seg: 2, cool: 5 },
+    ];
+    this.helpers.forEach(h => { h.tong = this.put('tong', { x: h.a.x, y: Stage.TOP, z: 22 }); h.tong.holder = h.a; h.tong.water = 1; });
+    this.arrows = []; this.arrowCool = 2; this.helpCool = 0;
+    // 关下敌兵：同时五六个，多数骑马（整包任务 三-1）；瓦剌军，持矛步兵拿着弓
+    this.group = [];
+    [740, 1090, 1440, 1780].forEach((x, i) => { this.group.push(this.put('qima', { x, y: Stage.GROUND, facing: 1, z: 30 + i })); });
+    [920, 1620].forEach((x, i) => {
+      const a = this.put('bubing', { x, y: Stage.GROUND, facing: 1, z: 34 + i });
+      a.act = 'spearWalk'; a._spear = true;
+      this.group.push(a);
+    });
+    { const g = this.put('gong', { x: 1620, y: Stage.GROUND, z: 36 }); g.holder = this.group[5]; }
     this.rider = this.put('qima', { layer: 'bg', x: P.farRider.x, y: P.farRider.y, scale: P.farRider.s, facing: 1, z: 6, alpha: 0 });
     this.rider.act = 'ride';
     this.rider.visible = false; this._riderSp = null;   // 立着不动的时候贴存好的小图（drawRider），掉头走时才照常画
@@ -99,6 +121,8 @@ const NightScene = {
     }
     if (this.hintOff && this.clock > this.hintOff) { Flow.hint(''); this.hintOff = 0; }
     this.enemyStep(dt);
+    this.helpersStep(dt);
+    this.arrowsStep(dt);
     const grow = dt / (NIGHT.buckets * 1.3);          // 一桶水的冰约 1.3 秒长满（冰由 P1 照 Stage.ice 画）
     this.segs.forEach((s, i) => {
       s.level = Math.min(s.target, s.level + grow);
@@ -175,6 +199,48 @@ const NightScene = {
     Flow.next();
   },
 
+  // 老人小孩自己也浇（力气小、倒得慢：冰涨得比主人公一桶慢）；主人公走过去按 F 帮忙倒（整包任务 三-5）
+  helpersStep(dt) {
+    if (!this.playing) return;
+    for (const h of this.helpers) {
+      h.cool -= dt;
+      const s = this.segs[h.seg];
+      if (h.cool <= 0 && s && s.target < 1) {
+        h.cool = h.seg === 1 ? 4.5 : 6.5;
+        h.a.act = 'pour';
+        this.splash.push({ x: U.clamp(h.a.x - 260, s.x0 + 24, s.x1 - 24), t: 0 });
+        s.target = Math.min(1, s.target + 0.5 / NIGHT.buckets);
+        Sfx.play('splash', 0.4);
+        this.later(1.5, () => { if (h.a.act === 'pour') h.a.act = 'stand'; });
+      }
+    }
+  },
+  // 弓箭飞（对射是演绎）：城上射关下，关下隔一阵回射城头
+  arrowsStep(dt) {
+    if (!this.playing) return;
+    for (const ar of this.archers) {
+      ar.cool -= dt;
+      if (ar.cool <= 0) {
+        ar.cool = 2.2 + U.random() * 1.6;
+        const e = this.enemy;
+        const tx = e && e.a ? e.a.x + 30 : 1080 + U.random() * 500, ty = e && e.a ? e.a.y - 120 : Stage.GROUND - 140;
+        this.looseArrow(ar.a.x - 40, Stage.TOP - 190, tx, ty);
+      }
+    }
+    this.arrowCool -= dt;
+    if (this.arrowCool <= 0) {
+      this.arrowCool = 3 + U.random() * 2;
+      const gx = [900, 1100, 1500][Math.floor(U.random() * 3)];
+      this.looseArrow(gx, Stage.GROUND - 200, 1200 + U.random() * 800, Stage.TOP - 60);
+    }
+    for (const a of this.arrows) { a.t += dt; a.vy += 900 * dt; a.x += a.vx * dt; a.y += a.vy * dt; }
+    this.arrows = this.arrows.filter(a => a.t < 1.6 && a.x > -60 && a.x < Stage.WORLD + 80 && a.y < Stage.GROUND + 40);
+  },
+  looseArrow(x, y, tx, ty) {
+    const T = 1.0;
+    this.arrows.push({ x, y, vx: (tx - x) / T, vy: (ty - y) / T - 450 * T, t: 0 });
+  },
+
   // 守卒这边：汲水、提桶、泼水
   play(dt) {
     const P = Stage.P, me = Flow.player;
@@ -182,7 +248,23 @@ const NightScene = {
       this.pouring -= dt;
       if (this.pouring <= 0) { Flow.control = true; me.act = 'stand'; }
     } else if (!this.bucket) {
-      if (Flow.near(P.well.x, 110) && !Flow.busy()) {
+      const hh = (this.helpers || []).find(h => Math.abs(me.x - h.a.x) < 120);
+      this.helpCool -= dt;
+      if (hh && hh.cool <= 0.6 && this.helpCool <= 0 && !Flow.busy()) {
+        Flow.prompt(me, '帮忙倒');
+        if (Keys.hit('act')) {
+          const s = this.segs[hh.seg];
+          if (s && s.target < 1) {
+            me.act = 'pour'; hh.a.act = 'pour'; hh.cool = Math.max(hh.cool, 1.5);
+            this.pouring = 0.9; this.helpCool = 1.6; Flow.control = false;
+            this.splash.push({ x: U.clamp(me.x - 200, s.x0 + 24, s.x1 - 24), t: 0 });
+            s.target = Math.min(1, s.target + 1 / NIGHT.buckets + 0.001);
+            Sfx.play('splash', 0.7);
+            this.later(1.5, () => { if (hh.a.act === 'pour') hh.a.act = 'stand'; });
+            return;
+          }
+        }
+      } else if (Flow.near(P.well.x, 110) && !Flow.busy()) {
         Flow.prompt(me, '汲水');
         if (Keys.held('act')) {
           if (!this.filling) { this.filling = true; Flow.control = false; me.act = 'draw'; Sfx.play('draw'); }
@@ -328,11 +410,12 @@ const NightScene = {
     const P = Stage.P, e = this.enemy;
     if (e && (e.state === 'far' || e.state === 'hidden')) { this.undress(e); this.enemy = null; }
     else if (e && (e.state === 'near' || e.state === 'wall' || e.state === 'reel' || e.state === 'return')) this.fall(e, false);
-    for (let i = 0; i < 7; i++) {
-      this.shots.push({ x: P.topL + 80 + U.random() * (P.topR - P.topL - 300), y: Stage.TOP - 0.3 * Stage.H, t: 0 });
+    for (let i = 0; i < 10; i++) {   // 火器齐发（整包任务 三-4）：一排齐响，火光带放射光芒
+      this.shots.push({ x: P.topL + 120 + (P.topR - P.topL - 320) * (i / 9) + (U.random() - 0.5) * 60, y: Stage.TOP - 0.32 * Stage.H, t: 0 });
       if (i % 2 === 0) Sfx.play('gun');
-      yield* SceneKit.wait(this, 0.2 + U.random() * 0.25);
+      yield* SceneKit.wait(this, 0.04);
     }
+    yield* SceneKit.wait(this, 0.5);
     this.riderGo = true;
     this.rider.visible = true;                      // 要走了：不再贴小图，照常画（腿会动）
     this.rider.face(-1); this.rider.act = 'rideWalk';
@@ -387,11 +470,22 @@ const NightScene = {
       }
       ctx.restore();
     }
+    for (const a of this.arrows) {                                 // 箭：杆顺着飞的方向
+      ctx.save(); ctx.strokeStyle = 'rgba(46,26,12,0.9)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(a.x - a.vx * 0.045, a.y - a.vy * 0.045); ctx.lineTo(a.x, a.y); ctx.stroke();
+      ctx.fillStyle = 'rgba(46,26,12,0.95)';
+      ctx.beginPath(); ctx.arc(a.x, a.y, 3.4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
     for (const g of this.shots) {                                // 火器：一闪，一团烟往上散
       if (g.t < 0.22) {
         const r = 70 * (1 - g.t / 0.22) + 20;
         ctx.save(); ctx.globalAlpha = 1 - g.t / 0.22;
         ctx.drawImage(NightArt.glow(light.fire), g.x - r, g.y - r, r * 2, r * 2);
+        ctx.strokeStyle = light.fire; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        for (let k = 0; k < 6; k++) { const ang = k * Math.PI / 3 + g.x * 0.01; ctx.beginPath(); ctx.moveTo(g.x + Math.cos(ang) * 14, g.y + Math.sin(ang) * 14); ctx.lineTo(g.x + Math.cos(ang) * r * 1.7, g.y + Math.sin(ang) * r * 1.7); ctx.stroke(); }
+        ctx.fillStyle = Stage.mix('glow', 'lamp', 0.5, 0.95);
+        ctx.beginPath(); ctx.arc(g.x, g.y, 10, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
       const s = 30 + g.t * 50;

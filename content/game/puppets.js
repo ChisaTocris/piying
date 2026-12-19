@@ -721,7 +721,7 @@ const Puppets = (function () {
   // 景片（道具）。每样 { draw(ctx, actor, now, light) }，单放时画在 actor.x, actor.y；有 actor.holder 就跟着那个人的手
   // =============================================================
   // 拿在手里时，影人摆什么手势（content/motion/moves.js 的 Motion.step 用）
-  const HOLD = { tong: 'carry', longqi: 'banner', jiapai: 'placard', changmao: 'spear', huoba: 'torch' };
+  const HOLD = { tong: 'carry', longqi: 'banner', jiapai: 'placard', changmao: 'spear', huoba: 'torch', gong: 'bow' };
   const cache = {};
   // 不会变的景片画一次存成小图：box = [左, 上, 宽, 高]（景片自己的坐标）
   function still(name, box, paint) {
@@ -739,6 +739,11 @@ const Puppets = (function () {
     };
   }
   const WOOD = [128, 86, 48, 0.92];
+  const drawBow = still('gong', [-54, -132, 64, 264], p => {            // 弓：反曲角弓只取弯弧（弓长查不到，估；《会典》弓面宽三指）；全长约 0.78 个影人高
+    p.line([[-7, -118], [-33, -80], [-42, -27], [-43, 0], [-42, 27], [-33, 80], [-7, 118]], 7, { color: [96, 66, 44, 0.95], smooth: true });
+    p.line([[-7, -118], [-7, 118]], 1.3, { color: [235, 225, 195, 0.85] });
+    p.shape([[-13, -11], [1, -11], [1, 11], [-13, 11]], [70, 46, 30, 0.95], { sharp: true, line: 1.3 });   // 握把缠皮
+  });
   const drawSpear = still('changmao', [-12, -380, 24, 456], p => {             // 长矛：杆、芦叶形的矛头（敌兵的：演绎）
     p.shape([[-2.6, 72], [2.6, 72], [2.6, -330], [-2.6, -330]], WOOD, { sharp: true, line: 1.3 });
     p.shape([[0, -374], [6.4, -352], [5.2, -337], [0, -330], [-5.2, -337], [-6.4, -352]], [206, 202, 192, 0.62], { line: 1.4 });
@@ -840,6 +845,7 @@ const Puppets = (function () {
     longqi:   { butt: 60, paint: (ctx) => drawBanner(ctx) },
     jiapai:   { butt: 40, paint: (ctx) => drawPlacard(ctx) },
     huoba:    { butt: 40, paint: (ctx, a, now) => { drawStick(ctx); flame(ctx, now); } },
+    gong:     { butt: 118, paint: (ctx) => drawBow(ctx) },
     tong:     { butt: 60, paint: (ctx, a) => bucket(ctx, a.water || 0) },
     caoshu:   { butt: 18, shoulder: true, paint: (ctx) => drawBundle(ctx) },
     bing:     { ice: true },

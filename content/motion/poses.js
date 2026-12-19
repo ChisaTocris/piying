@@ -36,6 +36,8 @@
     placard: { body: -3, head: -4, armF1: 44, armF2: 86, armB1: -10, armB2: 20, prop: 4 },
     // 持矛：矛竖着，前手攥在胸口高
     spear:   { armF1: 18, armF2: 72, armB1: -10, armB2: 14, prop: 4 },
+    // 持弓：前手往前推弓，后手拉弦到颊边
+    bow:     { body: 5, head: 2, armF1: 62, armF2: 30, armB1: 34, armB2: 52, prop: 0 },
     // 端矛冲：矛放平往前，身子前倾
     charge:  { body: 14, head: -4, armF1: 50, armF2: 34, armB1: 66, armB2: 20, legF1: 22, legF2: -16, legB1: -20, legB2: -8, prop: 80 },
     // 爬墙：两手往上够
@@ -54,6 +56,7 @@
     idle:    { body: 3, head: -1, armF1: 12, armF2: 40, armB1: -2, armB2: 36, legF1: 6, legF2: -3, legB1: -5, legB2: -3, prop: 0 },
     shout1:  { armF1: 50, armF2: 50 },
     shout:   { body: 4, head: -6, armF1: 64, armF2: 50, armB1: 10, armB2: 40 },
+    bow:     { armF1: 52, armF2: 34, armB1: 30, armB2: 48 },
     answer:  { body: 14, head: 6, armF1: 34, armF2: 72, armB1: 40, armB2: 66 },
     shrink:  { body: -8, head: 6, armF1: 30, armF2: 66, armB1: 36, armB2: 62, legF1: 12, legF2: -8, legB1: -12, legB2: -6 },
     turn:    { armF1: 16, armF2: 44, armB1: 6, armB2: 40 },
