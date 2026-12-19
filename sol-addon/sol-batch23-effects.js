@@ -1,0 +1,281 @@
+(() => {
+  const night = Scenes.get('night');
+  const day7 = Scenes.get('day7');
+  const { cue } = SolNight;
+
+  const mountains = SET.clampMountains;
+  SET.clampMountains = function(ctx, light) {
+    mountains.call(this, ctx, light);
+    if (Flow.name !== 'day1' && Flow.name !== 'day7') return;
+    ctx.save();
+    if (Flow.name === 'day1') ctx.translate(-230, 0);
+    const ridge = [[1600,540],[1780,334],[1844,346],[1968,202],[2041,222],[2182,118],[2254,176],[2450,164],[2820,334],[2820,940],[1600,940]];
+    const face = [[1780,540],[1968,202],[1995,304],[2082,376],[2182,118],[2254,176],[2342,253],[2480,319],[2560,536]];
+    function polygon(points, color) {
+      ctx.fillStyle = color; ctx.beginPath();
+      points.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+      ctx.closePath(); ctx.fill();
+    }
+    polygon(ridge,Stage.mix('near','wallDark',0.38,0.98));
+    polygon(face,Stage.mix('near','ink',0.32,0.52));
+    ctx.strokeStyle=Stage.rgba('glow',0.38); ctx.lineWidth=2; ctx.beginPath();
+    ctx.moveTo(1781,336);ctx.lineTo(1847,367);ctx.lineTo(1964,215);
+    ctx.moveTo(2113,246);ctx.lineTo(2182,132);ctx.lineTo(2255,191);ctx.lineTo(2332,213);ctx.stroke();
+    ctx.restore();
+  };
+
+  function shoot(scene, source, target, ground, side, hit) {
+    const hand=Puppets.hand(source,'F') || {x:source.x,y:source.y-160};
+    const dur=side?0.89:0.75;
+    const targetX=target.x+(target.walk ? target.facing*target.walk.speed*dur : 0);
+    const tx=hit ? targetX : ground.x;
+    const ty=hit ? target.y-(target.def.family==='rider'?233:122)*target.scale : ground.y;
+    scene.solShots.push({sx:hand.x,sy:hand.y,tx,ty,dur,side,t:0,actor:hit?target:null});
+    source.solDraw=0.24;
+    cue('bowstring',side?0.46:0.65);
+  }
+  night.arrowsStep = function(dt) {
+    if (this.playing) {
+      const segment=this.segs[this.solSegment], center=(segment.x0+segment.x1)/2;
+      for (const [i, ar] of this.archers.entries()) {
+        ar.cool-=dt;
+        if (ar.cool>0 || ar.a.solDown) continue;
+        ar.cool=3.3+i*0.45;
+        const n=this.solArrowIndex[0]++;
+        const active=this.group.filter(a=>!a.solDown);
+        const target=active[n%active.length];
+        if (!target) continue;
+        ar.a.face(target.x>=ar.a.x?1:-1);
+        shoot(this,ar.a,target,{x:center-115+i*190,y:Stage.GROUND-12},0,n%3!==0 && target!==this.group[5]);
+      }
+      this.arrowCool-=dt;
+      if (this.arrowCool<=0 && !this.group[5].solDown) {
+        this.arrowCool=3.5;
+        const n=this.solArrowIndex[1]++, target=this.archers[n%this.archers.length].a;
+        shoot(this,this.group[5],target,{x:center+76,y:Stage.TOP+53},1,n%2===1 && !target.solDown);
+      }
+      this.solHoof-=dt;
+      if (this.solHoof<=0) { this.solHoof=0.82; cue('hooves',0.39); }
+    }
+    for (const a of [...this.archers.map(ar=>ar.a),...this.group]) {
+      a.solDraw=Math.max(0,(a.solDraw||0)-dt);
+      if (a.solDown) {
+        a.solFall=Math.min(1,a.solFall+dt*4);
+        a.solFlash=Math.max(0,1-a.solFall*2.1);
+        if (a.solFall===1) a.hold=true;
+      } else if (this.playing && this.group.includes(a) && !a.walk) {
+        const mounted=a.def.family==='rider';
+        a.walkTo(a.x>a.solHome+15?a.solHome-65:a.solHome+82,mounted?55:43);
+        a.act=mounted?'rideWalk':'spearWalk';
+      }
+    }
+    for (const shot of this.solShots) {
+      shot.t+=dt;
+      if (shot.t<shot.dur) continue;
+      const a=shot.actor;
+      const hit=a && !a.solDown && Math.abs(a.x-shot.tx)<80;
+      if (hit) {
+        a.walk=null; a.drive=0; a.act='slip'; a.solDown=true; a.solFall=0; a.solFlash=1;
+        const bow=this.archers.find(ar=>ar.a===a);
+        if (bow) bow.g.visible=false;
+        this.solHits.push({x:shot.tx,y:shot.ty,side:shot.side,age:0});
+      } else {
+        this.solMarks.push({...shot,ty:shot.side?Stage.TOP+53:Stage.GROUND-12,age:0});
+      }
+      cue(hit?'arrowHit':'arrowMiss',0.72);
+    }
+    this.solShots=this.solShots.filter(a=>a.t<a.dur);
+    this.solMarks=this.solMarks.filter(a=>(a.age+=dt)<4.8);
+    this.solHits=this.solHits.filter(a=>(a.age+=dt)<0.32);
+  };
+
+  function drawArrow(ctx,a,q,fade) {
+    const dx=a.tx-a.sx,dy=a.ty-a.sy,arc=a.side?340:185;
+    const angle=Math.atan2(dy-arc*(1-2*q),dx);
+    ctx.save();ctx.translate(a.sx+q*dx,a.sy+q*dy-arc*q*(1-q));ctx.rotate(angle);
+    ctx.globalAlpha=fade;ctx.strokeStyle='#ecd6a2';ctx.lineWidth=2.6;ctx.beginPath();
+    ctx.moveTo(-51,0);ctx.lineTo(0,0);ctx.moveTo(-47,-4);ctx.lineTo(-39,0);ctx.lineTo(-47,4);ctx.stroke();
+    ctx.fillStyle='#4b3a2c';ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(-8,-4);ctx.lineTo(-8,4);ctx.fill();ctx.restore();
+  }
+  const stepEnemy=night.enemyStep;
+  night.enemyStep=function(dt) {
+    const e=this.enemy;
+    if (e && e.a && e.state==='wall' && (e.solLadder||0)<1) {
+      e.solLadder=Math.min(1,(e.solLadder||0)+dt/1.15);
+      e.a.act='stand';
+      return;
+    }
+    stepEnemy.call(this,dt);
+    const current=this.enemy;
+    if (current && current.a && current.state==='wall') {
+      const s=this.segs[current.seg], middle=(s.x0+s.x1)/2;
+      current.a.x=middle-127+current.climb*139;
+    }
+  };
+  function ladder(ctx,e,s) {
+    const k=U.ease(e.solLadder), ground=Stage.GROUND-5, foot=(s.x0+s.x1)/2-130;
+    const top=Stage.TOP-22, right=foot+145;
+    ctx.save();
+    ctx.translate(foot,ground);ctx.rotate(-1.30*(1-k));
+    ctx.lineCap='round';ctx.globalCompositeOperation='multiply';
+    ctx.strokeStyle='#8d6844';ctx.lineWidth=6;
+    ctx.beginPath();
+    for(let n=1;n<14;n++) {
+      const t=n/14,x=(right-foot)*t,y=(top-ground)*t;
+      ctx.moveTo(x,y);ctx.lineTo(x+42,y);
+    }
+    ctx.stroke();
+    ctx.strokeStyle='#584334';ctx.lineWidth=9;ctx.beginPath();
+    for(const offset of [0,42]) {
+      ctx.moveTo(offset,0);ctx.lineTo(right-foot+offset,top-ground);
+    }
+    ctx.stroke();ctx.restore();
+  }
+  const startNight = night.start;
+  night.start = function() {
+    startNight.call(this);
+    this.layers.push(Stage.add('mid', {z:9, draw:ctx=>{
+      const e=this.enemy;
+      if (e && e.a && e.solLadder && e.state!=='far') ladder(ctx,e,this.segs[e.seg]);
+    }}));
+  };
+  const drawFx=night.drawFx;
+  night.drawFx=function(ctx,now,light) {
+    drawFx.call(this,ctx,now,light);
+    for (const a of this.solShots) drawArrow(ctx,a,a.t/a.dur,0.98);
+    for (const a of this.solMarks) drawArrow(ctx,a,1,U.clamp(4.8-a.age,0,0.91));
+    for (const h of this.solHits) {
+      ctx.save();ctx.globalAlpha=1-h.age/0.32;ctx.fillStyle='#ffd788';
+      for(let i=0;i<6;i++) {
+        const angle=i*Math.PI/3,r=11+h.age*90;
+        ctx.fillRect(h.x+Math.cos(angle)*r,h.y+Math.sin(angle)*r,4,4);
+      }
+      ctx.restore();
+    }
+    const t=this.clock-this.solVolley;
+    if (this.solVolley<0 || t>=5.7) return;
+    ctx.save();
+    for(let i=0;i<9;i++) {
+      const r=52+t*31+(i%3)*12,x=1010+i*172-t*29,y=Stage.TOP-116-t*(13+i%4*4);
+      ctx.globalAlpha=(0.78-i%3*0.08)*Math.min(1,5.7-t);
+      ctx.drawImage(NightArt.smoke(),x-r,y-r,r*2,r*2);
+    }
+    ctx.restore();
+  };
+
+  night.volley=function*() {
+    const occupied = [this.luo,this.laojun,Flow.player,...this.helpers.map(h=>h.a),...this.archers.map(ar=>ar.a)];
+    const clear = x => occupied.every(a=>Math.abs(a.x-x)>59);
+    const positions = [];
+    for(let x=930;x<=2590 && positions.length<9;x+=46) {
+      if (clear(x) && (!positions.length || x-positions.at(-1)>89)) positions.push(x);
+    }
+    const gunners = positions.map(x => {
+      const a = this.put(SolCast.gunner, {x,y:Stage.TOP,facing:-1,z:21,scale:0.78});
+      a.carry = 'gong';
+      attachSilhouette(a, 'handCannon', this);
+      return a;
+    });
+    Stage.cam.look=1670;
+    yield* SceneKit.wait(this,0.78);
+    this.solVolley=this.clock;
+    for (const a of gunners) {
+      a.inst.M = Puppet.solve(a.inst);
+      const pt = Puppets.hand(a,'F');
+      this.shots.push({x:pt.x+pt.f*pt.sc*60,y:pt.y-pt.sc*6,t:0});
+    }
+    cue('volley',0.96);
+    this.group.forEach((a,i)=> {
+      const mounted=a.def.family==='rider';
+      if (a.solDown) return;
+      a.walkTo(325-i*89,mounted?280:180);
+      a.act=mounted?'rideWalk':'spearWalk';
+    });
+    this.riderGo=true;this.rider.visible=true;this.rider.face(-1);this.rider.act='rideWalk';
+    yield* SceneKit.wait(this,4.5);
+  };
+
+  function equip(a,item) {
+    const prop=Stage.actor(item,{x:a.x,y:a.y,z:a.z+0.5});
+    prop.holder=a;a.carry=item;
+  }
+  function attachSilhouette(a, item, scene) {
+    const draw = (ctx) => {
+      const gun = item === 'handCannon';
+      const pt = gun ? Puppets.hand(a,'F') : Puppets.pointOf(a,'body',-9,-34);
+      if (!pt || a.visible === false) return;
+      ctx.save();
+      ctx.translate(pt.x,pt.y); ctx.scale(pt.f*pt.sc,pt.sc);
+      ctx.lineCap='round'; ctx.lineJoin='round'; ctx.globalCompositeOperation='multiply';
+      ctx.strokeStyle='#423022'; ctx.lineWidth=8; ctx.beginPath();
+      if (gun) { ctx.moveTo(-15,5); ctx.lineTo(60,-6); }
+      else { ctx.moveTo(11,-12); ctx.quadraticCurveTo(-23,10,-54,43); }
+      ctx.stroke();
+      ctx.strokeStyle='#bf9660'; ctx.lineWidth=gun?5:3; ctx.beginPath();
+      if (gun) { ctx.moveTo(3,2); ctx.lineTo(60,-6); }
+      else { ctx.moveTo(-6,-9); ctx.lineTo(7,5); }
+      ctx.stroke(); ctx.restore();
+    };
+    const prop = Stage.add('mid', {z:a.z+0.4, draw});
+    if (scene) scene.layers.push(prop);
+  }
+  function retreat() {
+    return [0,1,2].map(i=> {
+      const mounted=i!==1;
+      const a=Stage.actor(mounted?SolCast.rider:SolCast.enemy,{x:1930+i*210,y:Stage.GROUND-6+i*18,scale:0.79,act:mounted?'rideWalk':'spearWalk',z:31+i});
+      a.walkTo(2900+i*150,75+i*13);
+      return a;
+    });
+  }
+  function pursue() {
+    const x=Stage.P.gate.x,y=Stage.GROUND;
+    const lead=Stage.actor(SolCast.command,{x,y:y+10,scale:0.88,act:'rideWalk',z:36});
+    lead.walkTo(3060,213); equip(lead,'changmao'); attachSilhouette(lead,'saber');
+    const foot=[0,1,2].map(i=> {
+      const bow=i===2;
+      const a=Stage.actor(bow?SolCast.archer:SolCast.foot,{x:x-112-i*110,y:y+16+i*12,scale:0.78,act:bow?'walk':'spearWalk',z:37+i});
+      equip(a,bow?'gong':'changmao');
+      if (!bow) attachSilhouette(a,'saber');
+      a.walkTo(3040-i*25,188-i*5);return a;
+    });
+    return [lead,...foot];
+  }
+  const start7=day7.start, end7=day7.end;
+  day7.start=function() {
+    start7.call(this);this.leader=null;this.solCues=0;
+    this.solWorldWidth=Stage.WORLD;Stage.WORLD=3180;SET._brick=null;
+  };
+  day7.end=function() {
+    this.leader=null;Stage.WORLD=this.solWorldWidth;SET._brick=null;end7.call(this);
+  };
+  day7.update=function(dt) {
+    this.pt+=dt;
+    if (this.phase==='report') {
+      const player=Flow.player;
+      if (Flow.near(this.lt.x,240)) this.lt.face(player.x>=this.lt.x?1:-1);
+      if (!Flow.near(this.lt.x,150) || Flow.busy()) return;
+      Flow.prompt(this.lt,TEXT.day7.hint);
+      if (!Keys.hit('act')) return;
+      this.phase='talk';Flow.hint('');player.face(this.lt.x>=player.x?1:-1);
+      Flow.lines(TEXT.day7.report,()=> {
+        this.phase='open';this.pt=0;Flow.control=false;Stage.cam.look=1940;Sfx.play('gate');
+        this.out=[];
+      });
+      return;
+    }
+    if (this.phase!=='open') return;
+    Stage.gateOpen=U.clamp((this.pt-3)/4,0,1);
+    if (this.pt>5.7 && !this.out.length) this.out=retreat();
+    if (Stage.gateOpen>=1 && !this.leader) {
+      const march=pursue();this.leader=march[0];this.out.push(...march);
+      Stage.cam.look=null;Stage.cam.follow=this.leader;Stage.cam.bias=220;
+    }
+    if (this.out.some(a=>a.def.family==='rider' && a.moving)) {
+      this.solCues-=dt;
+      if (this.solCues<=0) { this.solCues=0.56;cue('hooves',0.68); }
+    }
+    if (this.pt>8.6 && !this.said1) { this.said1=true;Flow.caption(TEXT.day7.chase,'',5); }
+    if (this.pt>14 && !this.said2) { this.said2=true;Flow.caption(TEXT.day7.end,'',4); }
+    if (this.pt>18.5) Flow.next();
+  };
+})();
