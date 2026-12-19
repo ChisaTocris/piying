@@ -1,0 +1,7 @@
+// 细刻层：沿原有部件添加微细纹样，不改变脸谱与轮廓。
+(function(){const draw=Puppet.paintPart;Puppet.paintPart=function(def,name,back){draw.call(this,def,name,back);if(def._img&&def._img[name])return;const p=Pen,o=p.o,G=[202,166,93,.74],L=[245,221,163,.65];o.save();o.globalAlpha*=back?.5:.85;
+if(name==='身'){const h=def.size.bodyLen||96;p.line([[-14,-h+18],[-7,-h+28],[-12,-h+38],[-4,-h+46]],.8,{color:G,smooth:true});p.line([[13,-h+18],[6,-h+28],[11,-h+38],[3,-h+46]],.8,{color:G,smooth:true});for(let y=-h+50;y<-33;y+=8){p.line([[-12,y],[-6,y+3],[0,y],[6,y+3],[12,y]],.7,{color:L,smooth:true});}for(let y=-18;y<25;y+=11){p.line([[-11,y],[-7,y+4],[-3,y],[1,y+4]],.65,{color:G});p.line([[7,y+3],[10,y+6],[13,y+3]],.65,{color:G});}}
+if(name==='上臂'||name==='下臂'){for(let y=15;y<35;y+=6)p.line([[-7,y],[-4,y+2],[0,y],[4,y+2],[7,y]],.65,{color:G,smooth:true});p.line([[-7,39],[7,39]],.8,{color:L});p.dots([[-5,43],[0,43],[5,43]],.7);}
+if(name==='大腿'||name==='小腿'){p.line([[-5,15],[-5,36]],.75,{color:G});p.line([[5,15],[5,36]],.75,{color:G});for(let y=20;y<36;y+=5)p.line([[-3,y],[3,y+1]],.6,{color:L});}
+if(name==='武器'){const w=ShadowArt.profiles[def.id]?.[0];if(['枪','戟','剑','双刃','鞭'].includes(w)){p.line([[-1,35],[-1,95]],.7,{color:L});for(let y=36;y<88;y+=12)p.line([[-3,y],[3,y+2]],.65,{color:G});}if(w==='刀'){p.line([[-17,137],[-22,152],[-18,169],[-8,184]],.8,{color:G,smooth:true});p.line([[-14,140],[-18,151],[-14,163]],.7,{color:L,smooth:true});}}
+o.restore();};})();

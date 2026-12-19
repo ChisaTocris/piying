@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>皮影格斗</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0705; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- 直接双击打开就能玩：不用模块写法，按下面的顺序一个个引入 -->
+<!-- 每个地址后面的 ?v=数字 是版本号：网站上的文件会被浏览器存几个小时，改了任何一个 js 再上线时，
+     把下面所有的 v= 换成一个新的数（都换成同一个），这样大家普通刷新就能拿到新文件。双击本地打开不受影响。 -->
+
+<!-- 1. 共用的数值和按键（调手感先改这里） -->
+<script src="config.js?v=18"></script>
+
+<!-- 2. 核心代码（换题材时不用动） -->
+<script src="engine/util.js?v=18"></script>
+<script src="engine/input.js?v=18"></script>
+<script src="engine/sound.js?v=18"></script>
+<script src="engine/puppet.js?v=18"></script>
+<script src="engine/roster.js?v=18"></script>
+<script src="engine/fighter.js?v=18"></script>
+<script src="engine/ai.js?v=18"></script>
+<script src="engine/hud.js?v=18"></script>
+<script src="engine/ui.js?v=18"></script>
+<script src="engine/theater.js?v=18"></script>
+<script src="engine/ultimate.js?v=18"></script>
+<script src="engine/battle.js?v=18"></script>
+<script src="engine/screens.js?v=18"></script>
+<script src="engine/opening.js?v=18"></script>
+<script src="engine/autotest.js?v=18"></script>
+<script src="engine/debug.js?v=18"></script>
+
+<!-- 3. 题材：游戏名、文字、幕布场景（换题材就换 content 文件夹） -->
+<script src="content/theme.js?v=18"></script>
+
+<!-- 4. 人物名单：一行一个人物。加人物 = 在 content/characters/ 里加一个文件，再在这里加一行 -->
+<script src="content/characters/goujian.js?v=18"></script>
+<script src="content/characters/guanyu.js?v=18"></script>
+
+<!-- 4b. 朋友的第二版（2026-12-04 合进来）：新来的十位历史人物、他的选人页、人物画法、长大招、山水背景。顺序不能乱 -->
+<script src="content/ensemble.js?v=18"></script>
+<script src="engine/showcase.js?v=18"></script>
+<script src="engine/artisan.js?v=18"></script>
+<script src="engine/identity.js?v=18"></script>
+<script src="engine/epic.js?v=18"></script>
+<script src="content/history.js?v=18"></script>
+<script src="engine/hero-fixes.js?v=18"></script>
+<script src="engine/choreography.js?v=18"></script>
+<script src="engine/scenery.js?v=18"></script>
+<script src="engine/cinema.js?v=18"></script>
+<script src="engine/history-fx.js?v=18"></script>
+<script src="engine/detail.js?v=18"></script>
+<!--    合并时补的几处接口（兵器声音、大招里不画签子、勾践和关羽的史料卡），要在上面这些后面 -->
+<script src="engine/merge.js?v=18"></script>
+
+<!-- 5. 启动 -->
+<script src="engine/main.js?v=18"></script>
+</body>
+</html>
