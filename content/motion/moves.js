@@ -13,8 +13,8 @@
   const M = window.Motion = window.Motion || { poses: {}, moves: {} };
 
   // 走路的样子：amp 腿摆几度、knee 抬脚时膝盖弯几度、arm 胳膊摆几度、lean 身子前倾几度。
-  // stride = 一个整步（两只脚各迈一步）走多远：照腿长和摆幅算的，改了 amp 这个也要跟着改（4 × 112 × sin(amp)），脚才不打滑
-  const gait = (amp, knee, arm, lean) => ({ amp, knee, arm, lean, stride: 4 * 112 * Math.sin(amp * Math.PI / 180) });
+  // stride = 一个整步（两只脚各迈一步）走多远：照腿长和摆幅算的，改了 amp 这个也要跟着改（4 × 106 × sin(amp)），脚才不打滑
+  const gait = (amp, knee, arm, lean) => ({ amp, knee, arm, lean, stride: 4 * 106 * Math.sin(amp * Math.PI / 180) });  // 106 = thigh 54 + shin 52（puppets.js 的 SIZE）
   M.moves.walk     = gait(22, 30, 12, 2);     // 守卒、老军、军士、步兵
   M.moves.run      = gait(32, 55, 26, 10);    // 跑（走得快时自动换成跑）
   M.moves.carry    = gait(15, 20, 0, -3);     // 提桶走：步子小而沉
@@ -22,7 +22,7 @@
   M.moves.charge   = gait(32, 50, 0, 14);     // 端矛冲：身子前倾
   M.moves.robe     = gait(16, 20, 6, 3);      // 长衣的人：步子小
   M.moves.official = gait(13, 16, 4, 2);      // 罗通：慢、稳，步子不大
-  M.moves.runSpeed = 280;                     // 每秒走多少像素以上算跑
+  M.moves.runSpeed = 440;                     // 每秒走多少像素以上算跑（玩家走路 330 不算跑；原来 280 会让正常走路摆成跑步的大步）
 
   // 拿着东西时那只手不跟着摆（摆幅乘这个数）
   const ARM = { idle: 1, carry: 0.1, banner: 0.1, placard: 0.1, spear: 0.25, charge: 0, torch: 0.15, ride: 0 };
@@ -30,12 +30,12 @@
   const HOLD = { tong: 'carry', longqi: 'banner', jiapai: 'placard', changmao: 'spear', huoba: 'torch' };
 
   // ---- 一段段的动作 ----
-  M.moves.shout  = { segs: [{ t: 0.16, pose: 'shout1', speed: 0.3 }, { t: 1.2, pose: 'shout', speed: 0.16 }, { t: 0.6, pose: 'base', speed: 0.1 }] };   // 手先抬，身子跟上，喊完手落稳
+  M.moves.shout  = { segs: [{ t: 0.18, pose: 'shout1', speed: 0.3 }, { t: 2.2, pose: 'shout', speed: 0.16 }, { t: 0.6, pose: 'base', speed: 0.1 }] };   // 手先抬，身子跟上喊完；停 2.2 秒等玩家看对话卡，再落稳
   M.moves.answer = { segs: [{ t: 0.3, pose: 'answer', speed: 0.18 }, { t: 1.4, pose: 'answer', speed: 0.2 }, { t: 0.6, pose: 'base', speed: 0.1 }] };
   M.moves.shrink = { segs: [{ t: 0.25, pose: 'shrink', speed: 0.22 }, { t: 1.2, pose: 'shrink', speed: 0.12 }, { t: 0.6, pose: 'base', speed: 0.08 }] };  // 迟疑，往后缩半步
   M.moves.turn   = { segs: [{ t: 0.12, pose: 'turn', speed: 0.4 }, { t: 0.3, pose: 'base', speed: 0.2 }] };
   M.moves.draw   = { loop: true, segs: [{ t: 0.45, pose: 'draw1', speed: 0.14 }, { t: 0.6, pose: 'draw2', speed: 0.07 }] };   // 汲水：慢慢拽上来，看得出桶沉
-  M.moves.pour   = { segs: [{ t: 0.26, pose: 'pour1', speed: 0.18 }, { t: 0.22, pose: 'pour2', speed: 0.45 }, { t: 0.4, pose: 'pour2', speed: 0.2 }, { t: 0.5, pose: 'base', speed: 0.1 }] };   // 先往后收，再一下泼出去
+  M.moves.pour   = { segs: [{ t: 0.18, pose: 'pour1', speed: 0.22 }, { t: 0.2, pose: 'pour2', speed: 0.5 }, { t: 0.45, pose: 'pour2', speed: 0.2 }, { t: 0.5, pose: 'base', speed: 0.1 }] };   // 先往后收，再一下泼出去
   M.moves.slip   = { segs: [{ t: 0.14, pose: 'slip1', speed: 0.5 }, { t: 0.4, pose: 'slip2', speed: 0.22 }, { t: 0.3, pose: 'slip1', speed: 0.3 }, { t: 0.5, pose: 'slip2', speed: 0.18 }, { t: 0.5, pose: 'base', speed: 0.12 }] };   // 脚下一滑，矛撑一下
   // 罗通亮相：0.3 秒一迈，0.35 秒到“定”的姿势，然后一直定着（《接口.md》：Stage.spot 定住时 Actor 不再调这里，姿势会照最后的目标走完）
   M.moves.pose   = { segs: [{ t: 0.3, pose: 'pose1', speed: 0.2 }, { t: 99, pose: 'pose2', speed: 0.1 }] };
@@ -86,7 +86,7 @@
     if (a.moving && fam !== 'rider' && (!seg || act === 'pose' || act === 'turn')) {
       // 走：相位跟着真走的距离走，所以脚落地不打滑
       let g = fam === 'robe' ? M.moves.robe : fam === 'official' ? M.moves.official
-        : act === 'carry' ? M.moves.carry : act === 'charge' ? M.moves.charge : (base === 'spear' ? M.moves.spear : M.moves.walk);
+        : (act === 'carry' || base === 'carry') ? M.moves.carry : act === 'charge' ? M.moves.charge : (base === 'spear' ? M.moves.spear : M.moves.walk);
       if (fam === 'man' && act !== 'carry' && base !== 'spear' && st.speed > M.moves.runSpeed) g = M.moves.run;
       const ph = (a.step || 0) / (g.stride * k) * Math.PI * 2, s = Math.sin(ph), c = Math.cos(ph);
       const arm = g.arm * (ARM[base] === undefined ? 1 : ARM[base]);
@@ -96,23 +96,45 @@
         footF: 4 * s, footB: -4 * s,
         armF1: -arm * s, armB1: arm * s, body: g.lean,
       };
-      if (!seg) { pose = base; speed = 0.35; }
+      if (!seg) { pose = base; speed = 0.5; }
+      st.ph = ph;
     } else if (climbing && fam === 'man' && has(poses, 'climb')) {
       const s = Math.sin(st.t * 7);
       pose = 'climb'; speed = 0.25; add = { armF1: 12 * s, armB1: -12 * s, legF1: 10 * s, legB1: -10 * s };
     } else if (!seg) {
       // 站：不是死的，有很轻的晃动（照《皮影格斗》的 idle）
+      const wf = fam === 'official' ? 0.35 : fam === 'robe' ? 0.65 : 1;   // 罗通站得稳，长衣的人晃得少些
       const s = Math.sin(st.t * 2.4);
-      add = { body: 1.2 * s, armF1: 1.6 * Math.sin(st.t * 2.4 + 0.8), head: 0.8 * Math.sin(st.t * 2.4 + 1.6) };
+      add = { body: 1.5 * wf * s, armF1: 1.9 * wf * Math.sin(st.t * 2.4 + 0.8), head: 1.0 * wf * Math.sin(st.t * 2.4 + 1.6), legF1: 0.7 * wf * Math.sin(st.t * 1.2) };
       speed = 0.15;
+    }
+    // 转身：face() 是瞬翻面的，站着翻向时给个 0.38 秒的小转身（身子一收、膝盖弯一下、胳膊摆过去）
+    if (st.face === undefined) st.face = a.facing;
+    if (a.facing !== st.face) { st.face = a.facing; st.turnT = 0; }
+    if (st.turnT !== undefined && st.turnT < 0.38 && !seg && !a.moving && fam !== 'rider') {
+      const e = Math.sin(Math.PI * st.turnT / 0.38);
+      add = Object.assign(add || {}, { legF1: 10 * e, legB1: 6 * e, legF2: -18 * e, legB2: -14 * e, body: 4 * e, head: 5 * e, armF1: 14 * e, armB1: -12 * e });
+    }
+    if (st.turnT !== undefined) st.turnT += dt;
+    // 提桶走：桶跟着步子前后晃，略滞后半拍
+    if (base === 'carry' && a.moving) st.bucketSwing = 4.5 * Math.sin((st.ph || 0) - 0.6);
+    else st.bucketSwing = (st.bucketSwing || 0) * 0.9;
+    // 汲水往上拽那一段：胳膊和身子有一下没一下的小颤（桶沉）
+    if (act === 'draw' && seg && seg.pose === 'draw2') {
+      add = Object.assign(add || {}, { armF1: 1.3 * Math.sin(st.t * 11), body: 0.8 * Math.sin(st.t * 11 + 1) });
+    }
+    // 罗通亮相：袖子最后落稳（到“定”之后小幅衰减摆动）
+    if (act === 'pose' && seg) {
+      const dec = Math.exp(-Math.max(0, T - 0.3) * 2.6);
+      add = Object.assign(add || {}, { armF1: 3.2 * Math.sin(T * 9) * dec, armF2: 2.2 * Math.sin(T * 9 + 0.7) * dec, body: 0.8 * Math.sin(T * 7) * dec });
     }
     if (fam === 'rider') {                                         // 骑在马上：跟着马一颠一颠
       const h = st.horseSpeed || 0;
-      add = Object.assign(add || {}, { body: (add && add.body || 0) + (h > 1 ? 1.2 * Math.sin(st.t * 9) : 0) });
+      add = Object.assign(add || {}, { body: (add && add.body || 0) + (h > 1 ? 1.2 * Math.sin((a.step || 0) / (300 * k) * Math.PI * 4) : 0) });
     }
     Puppet.to(P, pose, speed, add);
     // 手里的东西歪多少：照姿势里的 prop，慢慢靠过去
-    const want = (Puppet.pose(d, pose).prop) || 0;
+    const want = ((Puppet.pose(d, pose).prop) || 0) + (st.bucketSwing || 0);
     st.prop += (want - st.prop) * Math.min(1, speed * 1.5);
     a._propAngle = st.prop;
 

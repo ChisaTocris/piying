@@ -14,8 +14,8 @@
   M.poses.man = {
     idle:    { body: 2, head: -2, armF1: 8, armF2: 10, armB1: -8, armB2: 8, legF1: 8, legF2: -4, legB1: -6, legB2: -4, prop: 0 },
     // 抬手喊话：手先抬（shout1），身子再跟上（shout）
-    shout1:  { armF1: 120, armF2: 30, armB1: -10, armB2: 12 },
-    shout:   { body: -3, head: -8, armF1: 138, armF2: 26, armB1: -16, armB2: 14 },
+    shout1:  { body: 2, head: 4, armF1: 76, armF2: 46, armB1: -12, armB2: 16 },
+    shout:   { body: 6, head: 10, armF1: 122, armF2: 18, armB1: -22, armB2: 24 },
     // 答话：拱手（两只小臂抬到胸前，手碰在一起），身子略躬
     answer:  { body: 12, head: 6, armF1: 36, armF2: 70, armB1: 42, armB2: 64 },
     // 往后缩半步（答不上来，迟疑）
@@ -23,13 +23,13 @@
     // 转身的一瞬：身子一收
     turn:    { body: 0, head: 0, armF1: 16, armF2: 30, armB1: 10, armB2: 30, legF1: 4, legB1: -4 },
     // 提桶：前手直直垂下拎着桶，身子往后仰一点（桶沉），后手往外撑着
-    carry:   { body: -4, head: -2, armF1: 4, armF2: 0, armB1: -18, armB2: 14, prop: 0 },
+    carry:   { body: -6, head: -2, armF1: 12, armF2: 6, armB1: -24, armB2: 18, prop: 0 },
     // 汲水：弯腰往井里够（draw1）→ 直起来往上拽（draw2）
     draw1:   { body: 30, head: 12, armF1: 34, armF2: 14, armB1: 44, armB2: 16, legF1: 26, legF2: -30, legB1: -14, legB2: -18, prop: 0 },
-    draw2:   { body: 12, head: 0, armF1: 104, armF2: 40, armB1: 18, armB2: 60, legF1: 20, legF2: -18, legB1: -12, legB2: -12, prop: 0 },
+    draw2:   { body: 1, head: -6, armF1: 104, armF2: 38, armB1: 30, armB2: 52, legF1: 20, legF2: -18, legB1: -12, legB2: -12, prop: 0 },
     // 泼水：先把桶往后下方收（pour1）→ 一下往前上方泼出去（pour2）
     pour1:   { body: -10, head: -4, armF1: -44, armF2: 8, armB1: -32, armB2: 16, legF1: 24, legF2: -12, legB1: -18, legB2: -8, prop: -26 },
-    pour2:   { body: 18, head: 6, armF1: 116, armF2: 6, armB1: 102, armB2: 12, legF1: 34, legF2: -26, legB1: -26, legB2: -4, prop: 104 },
+    pour2:   { body: 22, head: 12, armF1: 96, armF2: 10, armB1: 84, armB2: 16, legF1: 34, legF2: -26, legB1: -26, legB2: -4, prop: 120 },
     // 举龙旂：前手在胸前攥着旂杆，杆子竖直；后手在下面扶着
     banner:  { body: -2, armF1: 24, armF2: 74, armB1: 20, armB2: 52, prop: 0 },
     // 举驾牌：举得高一点
@@ -69,6 +69,6 @@
     turn:    { armF1: 18, armF2: 36, armB1: 0, armB2: 32 },
     // 亮相：先往前一迈（pose1）→ 前手往前伸、大袖垂下，后手背到身后，头抬起来，定住（pose2）
     pose1:   { body: 6, head: -6, armF1: 70, armF2: 20, armB1: -30, armB2: 40, legF1: 20, legF2: -10, legB1: -14, legB2: -6 },
-    pose2:   { body: -2, head: -10, armF1: 106, armF2: -6, armB1: -38, armB2: 30, legF1: 22, legF2: -8, legB1: -16, legB2: -6 },
+    pose2:   { body: -2, head: -6, armF1: 98, armF2: 8, armB1: -38, armB2: 30, legF1: 22, legF2: -8, legB1: -16, legB2: -6 },
   };
 })();
