@@ -448,9 +448,10 @@ const Day1Scene = {
     if (b.cool > 0) { b.cool--; return; }
     if (Flow.busy()) {
       stop();
-      if (this.want === null) return tap('KeyF');
+      if (this.want === null) return Autotest.readOk() ? tap('KeyF') : undefined;
       let i = this.want;
       if (!(typeof Game !== 'undefined' && Game.demo) && !b.wrong[this.wantTitle]) { b.wrong[this.wantTitle] = true; i = (i + 1) % 3; }
+      if (!Autotest.readOk(i)) return;
       return tap('Digit' + (i + 1));
     }
     if (this.look) { this.look.sel = this.look.seen[DAY1.lookTags[0]] ? this.lookTags().length - 1 : 0; return tap('KeyF'); }

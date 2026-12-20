@@ -38,7 +38,7 @@ const Autotest = {
     }
     this.sceneT += dt;
     if (Flow.trans || Flow.failing) { this.release(); return; }
-    if (Flow._say && Flow._say.t > 0.4 && Input.tick % 6 === 0) this.tap('KeyF');
+    if (Flow._say && Flow._say.t > 0.4 && Input.tick % 6 === 0 && this.readOk()) this.tap('KeyF');
     if (!(typeof Game !== 'undefined' && Game.demo) && Flow._choice && Flow._choice.t > 0.5) {
       const n = Flow._choice.options.length, i = this.picks++ % n;
       this.tap('Digit' + (i + 1));
@@ -54,6 +54,15 @@ const Autotest = {
       if (this.loops >= this.want) this.finish();
       else { const z = S.zones()[0]; Input.simulateClick(z.x + z.w / 2, z.y + z.h / 2); }
     }
+  },
+
+  // 甲 12-19：演示里第一天盘问那段，观众要看得清问了什么、有哪些选项——字出完再停一会儿才翻句；选项先停着，再把高亮挪到要选的那条，然后才选
+  readOk(pickIndex) {
+    if (!(typeof Game !== 'undefined' && Game.demo) || Flow.name !== 'day1') return true;
+    const s = Flow._say, c = Flow._choice;
+    if (s) { const n = (s.text || '').length; return s.k >= n && s.t > 1.4 + n * 0.17; }
+    if (c) { if (pickIndex !== undefined && c.t > 2.6) c.sel = pickIndex; return c.t > 4.6; }
+    return true;
   },
 
   finish() {

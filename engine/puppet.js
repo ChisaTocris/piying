@@ -554,7 +554,9 @@ const Puppet = {
     const show = (opt.rodShow === undefined ? 1 : opt.rodShow) * LOOK.rodStart;
     if (LOOK.rods && !this.noRods && opt.rods !== false && show > 0.01 && alpha >= 0.6 && !(opt.fall >= 1)) {
       // 签子画到脚底往下 rodDrop × H 为止（跟着这个影人放大缩小）
-      const to = opt.rodsTo ?? LOOK.rodFloor ?? y + LOOK.rodDrop * RULER_H * (opt.scale || 1);
+      // 甲 12-19：城墙上的官兵签子从上往下牵，城下的人才从下往上。脚在城头那一层（比地面高出大半个人）就从上面牵
+      const onWall = opt.rodsUp ?? (typeof Stage !== 'undefined' && Stage.GROUND && Stage.H && y < Stage.GROUND - Stage.H * 0.9);
+      const to = opt.rodsTo ?? (onWall ? -600 : (LOOK.rodFloor ?? y + LOOK.rodDrop * RULER_H * (opt.scale || 1)));
       this.drawRods(ctx, inst, M, sc, x, y, facing, alpha * (1 - (opt.fall || 0)) * show, to);
     }
     ctx.restore();
@@ -629,14 +631,15 @@ const Puppet = {
       R.handX += (homeX - R.handX) * (1 - Math.pow(0.84, dt));                           // 手慢半拍跟上去
       R.tick = tick;
     }
-    const hand = [(R.handX - x) * facing, Math.max(300 * sc, bottom + 150)];   // 三根杆收拢的地方：脚底下面，演的人手里
+    const up = bottom < 0;                                      // 从上面牵（城头上的人）
+    const hand = [(R.handX - x) * facing, up ? Math.min(-300 * sc, bottom - 150) : Math.max(300 * sc, bottom + 150)];   // 三根杆收拢的地方：演的人手里（城下的人在脚底下面，城头上的人在头顶上面）
     ctx.globalCompositeOperation = 'multiply';
     ctx.filter = 'none';
     ctx.lineCap = 'round';
     RODS.forEach((rod, i) => {
       if (i === 0 && !LOOK.bodyRod) return;
       const a = tops[i], k = alpha * R.vis[i], w = rod[3];
-      if (a[1] >= bottom || k < 0.02) return;
+      if ((up ? a[1] <= bottom : a[1] >= bottom) || k < 0.02) return;
       const t = (bottom - a[1]) / (hand[1] - a[1]);             // 只画到幕布下边
       const bx = a[0] + (hand[0] - a[0]) * t + (i - 1) * 19 * sc;
       const top = Math.min(1, 0.80 * k);

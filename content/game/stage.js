@@ -911,13 +911,28 @@ const SET = {
     const S = Stage, T = S.TOP, gx = S.P.gate.x;
     const wood = S.mix('wallDark', 'ink', 0.42, 0.95), dark = S.mix('wallDark', 'ink', 0.6, 0.97);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    const plaque = (cx, cy, w, h, text, size) => {
-      ctx.fillStyle = '#2a1608'; ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
-      ctx.strokeStyle = '#c9a04c'; ctx.lineWidth = 3; ctx.strokeRect(cx - w / 2 + 3, cy - h / 2 + 3, w - 6, h - 6);
-      U.text(ctx, text, cx, cy + 2, size, '#e9cf96', { bold: true });
+    // 甲 12-19：匾不融入——颜色和字迹都要改，照实拍照片（灰白底、深色细框、黑色楷书，从右往左读，写“關”）。
+    // 字是先用开源楷书字体（马善政楷书，SIL OFL 1.1）写成的透明图，放在 assets/parts/plaque/；图没取到时退回电脑上的字
+    const IMG = Stage._plaqueImg || (Stage._plaqueImg = (() => {
+      const m = {};
+      for (const k of ['xiongguan']) { const im = new Image(); im.src = 'assets/parts/plaque/plaque_' + k + '.png'; m[k] = im; }
+      return m;
+    })());
+    const Lw = (Stage.L && Array.isArray(Stage.L.wall)) ? Stage.L.wall : [226, 204, 160], Li = (Stage.L && Array.isArray(Stage.L.ink)) ? Stage.L.ink : [40, 24, 12];   // 这里的 L 是颜色字符串，取数要从 Stage.L
+    const mixc = (u, v, k, al) => 'rgba(' + (U.lerp(u[0], v[0], k) | 0) + ',' + (U.lerp(u[1], v[1], k) | 0) + ',' + (U.lerp(u[2], v[2], k) | 0) + ',' + (al === undefined ? 1 : al) + ')';
+    const plaque = (cx, cy, w, h, key, text, size) => {
+      ctx.fillStyle = mixc(Lw, Li, 0.78); ctx.fillRect(cx - w / 2 - 7, cy - h / 2 - 7, w + 14, h + 14);      // 外框：深色木框
+      const g = ctx.createLinearGradient(0, cy - h / 2, 0, cy + h / 2);                                        // 匾面：灰白，跟着灯光一起变
+      g.addColorStop(0, mixc(Lw, [238, 235, 226], 0.62)); g.addColorStop(1, mixc(Lw, [214, 210, 200], 0.55));
+      ctx.fillStyle = g; ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+      ctx.strokeStyle = mixc(Lw, Li, 0.7, 0.75); ctx.lineWidth = 1.6; ctx.strokeRect(cx - w / 2 + 5, cy - h / 2 + 5, w - 10, h - 10);   // 里面一道细线
+      const im = IMG[key];
+      if (im && im.complete && im.naturalWidth) {
+        const sc = Math.min(w * 0.97 / im.naturalWidth, h * 1.06 / im.naturalHeight), dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
+        ctx.save(); ctx.globalAlpha = 0.93; ctx.drawImage(im, cx - dw / 2, cy - dh / 2, dw, dh); ctx.restore();
+      } else U.text(ctx, text, cx, cy + 2, size, mixc(Li, [10, 10, 10], 0.6), { bold: true });
     };
-    // 券门上方的匾
-    plaque(gx, 498, 440, 60, '天下第一雄关', 36);
+    // 甲 12-19 19:25：照实拍照片，券门上方没有匾，城楼上也没有“居庸关”匾；只有城楼二层檐下一块“天下第一雄關”（画在下面城楼那里）
     // 城楼：券门正上、城台在城头走道那一层；五根柱、两重檐歇山顶（今天的样子，借形制）
     const bx = gx - 230, bw = 460;
     ctx.fillStyle = dark; ctx.fillRect(bx, T - 118, bw, 118); ctx.strokeStyle = L.wallLine; ctx.lineWidth = 2.5; ctx.strokeRect(bx, T - 118, bw, 118);
@@ -938,7 +953,7 @@ const SET = {
     roof(gx, T - 218, 500, 70);
     ctx.fillStyle = dark; ctx.fillRect(gx - 135, T - 298, 270, 42); ctx.strokeRect(gx - 135, T - 298, 270, 42);
     roof(gx, T - 298, 380, 66);
-    plaque(gx, T - 336, 270, 40, '居庸关', 31);
+    plaque(gx, T - 336, 300, 46, 'xiongguan', '關雄一第下天', 28);   // 城楼二层檐下：天下第一雄關（照实拍照片的位置）
     // 城墙上插旗：三面燕尾旗，不写字，随风轻轻摆
     const flag = (fx, fy) => {
       ctx.strokeStyle = wood; ctx.lineWidth = 5;
