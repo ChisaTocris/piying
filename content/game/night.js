@@ -123,6 +123,11 @@ const NightScene = {
     this.enemyStep(dt);
     this.helpersStep(dt);
     this.arrowsStep(dt);
+    // 甲 12-19：Shift + Enter 跳过这一竖列：这一段墙的冰直接长满
+    if (this.playing && !(typeof Game !== 'undefined' && Game.demo) && Keys.hit('skip')) {
+      const e = this.enemy, s = (e && this.segs[e.seg] && this.segs[e.seg].target < 1 ? this.segs[e.seg] : null) || this.segAt(Flow.player.x) || this.segs.find(q => q.target < 1);
+      if (s) { s.target = 1; s.level = 1; this.frozenOnce = true; Sfx.play('freeze'); }
+    }
     const grow = dt / (NIGHT.buckets * 1.3);          // 一桶水的冰约 1.3 秒长满（冰由 P1 照 Stage.ice 画）
     this.segs.forEach((s, i) => {
       s.level = Math.min(s.target, s.level + grow);

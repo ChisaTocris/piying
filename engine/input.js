@@ -45,6 +45,13 @@ const Input = {
   onKey(e, isDown) {
     const code = e.code;
     if (this.isGameKey(code)) e.preventDefault();   // Tab 不去切换焦点，空格、方向键不滚网页
+    // 甲 12-19：Shift + Enter = 跳过（盘问时跳过这一个人；泼水时这一段墙直接结满冰）。记成 skip，不当 Enter 确认用
+    if (isDown && (code === 'Enter' || code === 'NumpadEnter') && (e.shiftKey || this.down.has('ShiftLeft') || this.down.has('ShiftRight'))) {
+      e.preventDefault();
+      if (!e.repeat) this.pressedAt.skip = this.tick;
+      this.first();
+      return;
+    }
     if (isDown) {
       if (e.repeat) return;
       this.down.add(code);
@@ -68,7 +75,7 @@ const Input = {
   // 换画面、开关卡片时：之前按下的都不算了
   flush() { this.pressedAt = {}; this.clicks = []; },
 
-  simulate(code, isDown) { window.dispatchEvent(new KeyboardEvent(isDown ? 'keydown' : 'keyup', { code, bubbles: true })); },
+  simulate(code, isDown, shift) { window.dispatchEvent(new KeyboardEvent(isDown ? 'keydown' : 'keyup', { code, shiftKey: !!shift, bubbles: true })); },
   simulateClick(x, y) {
     const r = this.canvas.getBoundingClientRect();
     const at = { clientX: r.left + x / CONFIG.width * r.width, clientY: r.top + y / CONFIG.height * r.height, button: 0, bubbles: true };

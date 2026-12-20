@@ -23,5 +23,6 @@ const CONFIG = {
     act: ['KeyF'], look: ['Tab'], ok: ['Enter', 'NumpadEnter', 'Space'],
     '1': ['Digit1', 'Numpad1'], '2': ['Digit2', 'Numpad2'], '3': ['Digit3', 'Numpad3'],
     pause: ['Escape'],
+    shift: ['ShiftLeft', 'ShiftRight'],   // 只用来认 Shift + Enter（跳过），见 engine/input.js
   },
 };

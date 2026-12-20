@@ -203,19 +203,51 @@ const Day1Scene = {
     yield* SceneKit.wait(this, 3.0);                      // 等幕上的字卡（Flow 出，2.8 秒）过去
     for (const [who, text] of DAY1.open) yield* this.talk(this.laojun, who, text);
     Flow.hint('按 F 跳过下山 · Tab 看盘问条'); this.hintOff = this.clock + 9;
-    let far = this.spawn(this.walkFar(V[0]));
+    this.far = this.spawn(this.walkFar(V[0]));
     for (let i = 0; i < V.length; i++) {
-      const v = V[i];
-      yield* SceneKit.until(() => far.done);              // 背景里那一拨藏进山石了
-      yield* SceneKit.wait(this, 0.5);
-      if (v.music) Sfx.music(v.music);
-      const g = yield* this.walkNear(v);                  // 中景里从山石后面走出来，到关下站定
-      if (V[i + 1]) far = this.spawn(this.walkFar(V[i + 1]));   // 下一拨已经在远处的山路上了
-      yield* this.question(v, g);
-      if (v.go !== 'stay') this.spawn(this.leave(g, v.go));
+      const before = new Set(this.members);
+      // 甲 12-19：Shift + Enter 跳过这一个人的盘问，直接到下一个人；最后一个人跳过就直接进当夜
+      const skipped = yield* this.skippable(this.visit(V, i));
+      if (skipped) {
+        this.skipClean(before);
+        if (i === V.length - 1) { Flow.next(); return; }
+      }
     }
-    yield* this.report();
+    if (yield* this.skippable(this.report())) this.skipClean(new Set(this.members));
     Flow.next();
+  },
+
+  // 一个人：等背景里那一拨藏进山石 → 中景里走出来 → 盘问 → 处置
+  *visit(V, i) {
+    const v = V[i];
+    yield* SceneKit.until(() => this.far.done);           // 背景里那一拨藏进山石了
+    yield* SceneKit.wait(this, 0.5);
+    if (v.music) Sfx.music(v.music);
+    const g = yield* this.walkNear(v);                    // 中景里从山石后面走出来，到关下站定
+    if (V[i + 1]) this.far = this.spawn(this.walkFar(V[i + 1]));   // 下一拨已经在远处的山路上了
+    yield* this.question(v, g);
+    if (v.go !== 'stay') this.spawn(this.leave(g, v.go));
+  },
+
+  // 包一层：每帧先看有没有按 Shift + Enter，按了就丢下这一段（返回 true）
+  *skippable(gen) {
+    for (;;) {
+      if (!(typeof Game !== 'undefined' && Game.demo) && Keys.hit('skip')) { try { gen.return(); } catch (e) {} return true; }
+      if (gen.next().done) return false;
+      yield;
+    }
+  },
+
+  // 跳过以后收拾：对话、选项、近看、提示都关掉，这一个人从台上撤掉，守卒能走
+  skipClean(before) {
+    Flow._say = null; Flow._queue = []; Flow._choice = null;
+    if (this.look) { this.look = null; Stage.focus(false); }
+    this.want = null; this.wait = null; this.goal = null;
+    for (const m of this.members.slice()) if (!before.has(m) && m.a.layer === 'mid') this.drop(m);
+    for (const a of [Flow.player, this.laojun, this.luo]) if (a && a.act !== 'walk') a.act = 'stand';
+    Flow.hint(''); this.hintOff = 0;
+    Flow.control = true;
+    if (typeof Input !== 'undefined' && Input.flush) Input.flush();
   },
 
   // 一拨人：喊话 → 自报 → 问 → 答 →（近看）→ 处置
@@ -255,7 +287,17 @@ const Day1Scene = {
     Flow.control = true;
     Flow.hint(DAY1.report.hint); this.hintOff = 0;
     this.goal = luo.x;
-    yield* SceneKit.until(() => !Flow.busy() && Flow.near(luo.x, 130));
+    // 甲 12-19 22:28：这里“卡住了”——提示只有“报罗通”，看不出要往右走到罗通身边。不动 4 秒，守卒自己走过去
+    let still = 0, lastX = me.x, auto = false;
+    for (;;) {
+      if (!Flow.busy() && Flow.near(luo.x, 130)) break;
+      if (!auto) {
+        still = Math.abs(me.x - lastX) < 1 ? still + 1 / 60 : 0; lastX = me.x;
+        if (still > 4 && !Flow.busy()) { auto = true; Flow.control = false; me.walkTo(luo.x + (me.x < luo.x ? -110 : 110), CONFIG.walkSpeed * 0.8); }
+      }
+      yield;
+    }
+    if (me.walk) me.walk = null;
     this.goal = null;
     Flow.control = false; Flow.hint('');
     me.face(luo.x > me.x ? 1 : -1);
