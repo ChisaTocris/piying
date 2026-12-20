@@ -313,7 +313,7 @@
   }
   const start7=day7.start, end7=day7.end;
   day7.start=function() {
-    start7.call(this);this.leader=null;this.solCues=0;
+    start7.call(this);this.leader=null;this.solCues=0;this.solAuto=false;this.solStill=0;this.solLastX=null;
     this.solWorldWidth=Stage.WORLD;Stage.WORLD=3180;SET._brick=null;
   };
   day7.end=function() {
@@ -324,9 +324,14 @@
     if (this.phase==='report') {
       const player=Flow.player;
       if (Flow.near(this.lt.x,240)) this.lt.face(player.x>=this.lt.x?1:-1);
+      // 甲 12-19 22:28：只写“报罗通”，看不出要走过去；站着不动 4 秒，守卒自己走到罗通身边说
+      if (!this.solAuto && !Flow.near(this.lt.x,150) && !Flow.busy()) {
+        this.solStill=Math.abs(player.x-(this.solLastX??player.x))<1?(this.solStill||0)+dt:0; this.solLastX=player.x;
+        if (this.solStill>4) { this.solAuto=true; Flow.control=false; player.walkTo(this.lt.x+(player.x<this.lt.x?-110:110),CONFIG.walkSpeed*0.8); }
+      }
       if (!Flow.near(this.lt.x,150) || Flow.busy()) return;
       Flow.prompt(this.lt,TEXT.day7.hint);
-      if (!Keys.hit('act')) return;
+      if (!Keys.hit('act') && !(this.solAuto && !player.walk)) return;
       this.phase='talk';Flow.hint('');player.face(this.lt.x>=player.x?1:-1);
       Flow.lines(TEXT.day7.report,()=> {
         this.phase='open';this.pt=0;Flow.control=false;Stage.cam.look=1940;Sfx.play('gate');
