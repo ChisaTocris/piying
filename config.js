@@ -12,7 +12,7 @@ const CONFIG = {
   // ---- 皮影的样子（engine/puppet.js 读这几个）----
   // 两根手签和一根主签伸到戏台下沿。rodStart 调整杆影深浅。
   // knots 关节线结；rivets 关节铜钉；flutter 袖口冠带飘；sprites 部件先存成小图（快）
-  puppet: { rods: true, bodyRod: true, knots: false, rivets: true, flutter: false, sprites: true, rodStart: 1.15, rodFloor: 1040 },
+  puppet: { rods: true, bodyRod: false, knots: false, rivets: true, flutter: false, sprites: true, rodStart: 1.15, rodFloor: 1040 },
 
   // ---- 守卒（玩家）走多快（像素/秒）----
   walkSpeed: 330,
