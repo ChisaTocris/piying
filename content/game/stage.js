@@ -296,6 +296,7 @@ class Actor {
     this.moving = false; this.drive = 0; this.driveSpeed = 0;
     this.hold = false;
     this.rodShow = opt.rodShow === undefined ? 1 : opt.rodShow;
+    this.rodsUp = opt.rodsUp;                        // 签子方向：不写就按站在哪层自动定（城头从上牵、地面从下牵）；true / false 强制
     this.walk = null; this.bubble = null;
     this.step = 0;                                   // 走了多远（像素）：给走路的节奏用
     this.inst = (def && def.parts) ? Puppet.create(def) : null;      // 有部件就有关节（def 自己写了 draw 的，比如骑马的人，也照样有）
@@ -352,7 +353,7 @@ class Actor {
     else if (this.inst) {
       const poses = this.def.poses || {};
       const bob = (this.moving && !poses.walk1 && typeof Motion === 'undefined') ? -Math.abs(Math.sin(this.step / 58 * Math.PI)) * 6 * this.scale : 0;
-      Puppet.draw(ctx, this.inst, this.x, this.y + bob, this.facing, { scale: this.scale, alpha: this.alpha, rodShow: this.rodShow });
+      Puppet.draw(ctx, this.inst, this.x, this.y + bob, this.facing, { scale: this.scale, alpha: this.alpha, rodShow: this.rodShow, rodsUp: this.rodsUp });
     }
     if (this.bubble) {
       const b = this.bubble, a = Math.min(1, b.t / 0.3);

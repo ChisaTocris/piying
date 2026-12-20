@@ -523,7 +523,7 @@ const Puppets = (function () {
     const hip = Puppet.hipHeight(a.inst);
     const rx = a.x + fv * sc * HORSE_SCALE * qx, ry = a.y + sc * HORSE_SCALE * (qy - H.hb) + hip * sc;
     a._drawX = rx; a._drawY = ry; a._drawF = fv; a._drawAt = now;
-    Puppet.draw(ctx, a.inst, rx, ry, fv, { scale: a.scale || 1, alpha, rodShow: a.rodShow });
+    Puppet.draw(ctx, a.inst, rx, ry, fv, { scale: a.scale || 1, alpha, rodShow: a.rodShow, rodsUp: a.rodsUp });
     // 缰绳：从人的前手到马嘴
     const hm = H.M.head, bx = hm[0] * 48 + hm[2] * 47 + hm[4], by = hm[1] * 48 + hm[3] * 47 + hm[5];
     const bit = [a.x + fv * sc * HORSE_SCALE * bx, a.y + sc * HORSE_SCALE * (by - H.hb)];
@@ -542,7 +542,7 @@ const Puppets = (function () {
     ensureInst(a, this);
     const alpha = a.alpha === undefined ? 1 : a.alpha;
     a._drawX = a.x; a._drawY = a.y; a._drawF = a.facing < 0 ? -1 : 1; a._drawAt = now;
-    Puppet.draw(ctx, a.inst, a.x, a.y, a._drawF, { scale: a.scale || 1, alpha, rodShow: a.rodShow });
+    Puppet.draw(ctx, a.inst, a.x, a.y, a._drawF, { scale: a.scale || 1, alpha, rodShow: a.rodShow, rodsUp: a.rodsUp });
     const other = a._carryAt && performance.now() - a._carryAt < 400;
     if ((a._spear || a.act === 'spearWalk' || a.act === 'charge') && !other) {
       const pt = hand(a, 'F');
