@@ -24,35 +24,67 @@
     ctx.restore();
   };
 
+  // 射一箭。side 0 = 城头往关下射（箭从弓上顺着拉弓的角度斜着下去，几乎不往上拱）；1 = 关下往城头回射（往上抛）
+  // 箭的弧度：arc 是飞到一半时比直线高出多少（像素）
+  const ARC = [12, 40];
+  function aimPoint(target) { return {x:target.x, y:target.y-(target.def.family==='rider'?233:122)*target.scale}; }
   function shoot(scene, source, target, ground, side, hit) {
     const hand=Puppets.hand(source,'F') || {x:source.x,y:source.y-160};
-    const dur=side?0.89:0.75;
-    const targetX=target.x+(target.walk ? target.facing*target.walk.speed*dur : 0);
+    const dur=side?0.89:0.62;
+    const p=aimPoint(target);
+    const targetX=p.x+(target.walk ? target.facing*target.walk.speed*dur : 0);
     const tx=hit ? targetX : ground.x;
-    const ty=hit ? target.y-(target.def.family==='rider'?233:122)*target.scale : ground.y;
-    scene.solShots.push({sx:hand.x,sy:hand.y,tx,ty,dur,side,t:0,actor:hit?target:null});
-    source.solDraw=0.24;
+    const ty=hit ? p.y : ground.y;
+    scene.solShots.push({sx:hand.x,sy:hand.y,tx,ty,dur,side,arc:ARC[side],t:0,actor:hit?target:null});
     cue('bowstring',side?0.46:0.65);
   }
+  // 城头上的弓手：先挑好射谁，转过去，0.8 秒里慢慢拉满（姿势、弦、搭着的箭见 sol-batch23-puppets.js 的 aimPose 和 puppets.js 的弓），拉满停一下再松手
+  const AIM_T = 1.0;
   night.arrowsStep = function(dt) {
     if (this.playing) {
       const segment=this.segs[this.solSegment], center=(segment.x0+segment.x1)/2;
       for (const [i, ar] of this.archers.entries()) {
+        const a=ar.a;
         ar.cool-=dt;
-        if (ar.cool>0 || ar.a.solDown) continue;
-        ar.cool=3.3+i*0.45;
-        const n=this.solArrowIndex[0]++;
-        const active=this.group.filter(a=>!a.solDown && !a.riderless);
-        const target=active[n%active.length];
-        if (!target) continue;
-        ar.a.face(target.x>=ar.a.x?1:-1);
-        shoot(this,ar.a,target,{x:center-115+i*190,y:Stage.GROUND-12},0,n%3!==0 && target!==this.group[5]);
+        if (a.solDown) { a.solAim=0; ar.aim=null; continue; }
+        if (a.walk) { a.solAim=0; ar.aim=null; ar.cool=Math.max(ar.cool,AIM_T+0.2); continue; }   // 走着不拉弓
+        if (!ar.aim && ar.cool<=AIM_T) {
+          const n=this.solArrowIndex[0]++;
+          // 挑离得远一点的（隔开 380 以上），箭斜着下去看得清；近处没有远的就照旧轮着挑
+          const active=this.group.filter(g=>!g.solDown && !g.riderless);
+          const far=active.filter(g=>Math.abs(g.x-a.x)>=380);
+          const pool=far.length ? far : active;
+          const target=pool[n%pool.length];
+          if (!target) { ar.cool=AIM_T+0.5; continue; }
+          a.face(target.x>=a.x?1:-1);
+          ar.aim={target, hit:n%3!==0 && target!==this.group[5], ground:{x:center-115+i*190,y:Stage.GROUND+8}};
+        }
+        if (ar.aim) {
+          const tg=ar.aim.hit ? aimPoint(ar.aim.target) : ar.aim.ground;
+          const hd=Puppets.hand(a,'F') || {x:a.x,y:a.y-200};
+          const dx=Math.abs(tg.x-hd.x), dy=tg.y-hd.y;
+          a.solAimDeg=U.clamp(Math.atan2(dy,Math.max(1,dx))*180/Math.PI,12,50);     // 往关下压多少度
+          a.solAim=U.clamp((AIM_T-ar.cool)/0.8,0,1);
+          if (ar.cool<=0) {
+            shoot(this,a,ar.aim.target,ar.aim.ground,0,ar.aim.hit && !ar.aim.target.solDown);
+            a.solAim=0; a.solHold=0.3;                           // 松手：弦弹回去，姿势再停一下
+            ar.aim=null; ar.cool=3.3+i*0.45;
+          }
+        }
       }
       this.arrowCool-=dt;
-      if (this.arrowCool<=0 && !this.group[5].solDown) {
-        this.arrowCool=3.5;
+      const bowman=this.group[5];                                // 关下那个拿弓的敌兵：回射前也先拉开，往城头仰着射
+      if (!bowman.solDown && this.arrowCool<=0.8) {
+        const next=this.archers[this.solArrowIndex[1]%this.archers.length].a, hd=Puppets.hand(bowman,'F');
+        if (hd) bowman.solAimDeg=-U.clamp(Math.atan2(hd.y-(next.y-122*next.scale),Math.max(1,Math.abs(next.x-hd.x)))*180/Math.PI+8,20,62);
+        bowman.solAim=U.clamp((0.8-this.arrowCool)/0.6,0,1);
+      }
+      if (this.arrowCool<=0 && !bowman.solDown) {
+        this.arrowCool=3.5; bowman.solAim=0; bowman.solHold=0.3;
         const n=this.solArrowIndex[1]++, target=this.archers[n%this.archers.length].a;
-        shoot(this,this.group[5],target,{x:center+76,y:Stage.TOP+53},1,n%2===1 && !target.solDown);
+        // 没中的落点：扎在弓手身边那个垛口正面的上半截（垛口宽 56、间隔 30，从 836 起；高 0.42H，下半截有水桶挡着）
+        const k=Math.round((target.x-28-836)/86)+(n%2?1:-1), mx=836+k*86+14+(n*17)%28;
+        shoot(this,this.group[5],target,{x:mx,y:Stage.TOP-74-(n*23)%40},1,n%2===1 && !target.solDown);
       }
       this.solHoof-=dt;
       if (this.solHoof<=0) { this.solHoof=0.82; cue('hooves',0.39); }
@@ -60,8 +92,8 @@
     for (const a of [...this.archers.map(ar=>ar.a),...this.group,...(this.solFallenRiders || [])]) {
       a.solDraw=Math.max(0,(a.solDraw||0)-dt);
       if (a.solDown) {
-        a.solFall=Math.min(1,a.solFall+dt*4);
-        a.solFlash=Math.max(0,1-a.solFall*2.1);
+        a.solFall=Math.min(1,a.solFall+dt*2.6);                 // 中箭：往后一仰倒下（不闪白）
+        a.solFlash=0;
         if (a.solFall===1) a.hold=true;
       } else if (this.playing && this.group.includes(a) && !a.walk) {
         const mounted=a.def.family==='rider';
@@ -81,27 +113,46 @@
           fallen = this.put(SolCast.enemy, {x:a.x-28*a.facing,y:a.y,scale:a.scale,facing:a.facing,z:a.z-0.1});
           (this.solFallenRiders ||= []).push(fallen);
         }
-        fallen.walk=null; fallen.drive=0; fallen.act='slip'; fallen.solDown=true; fallen.solFall=0; fallen.solFlash=1;
+        fallen.walk=null; fallen.drive=0; fallen.act='slip'; fallen.solDown=true; fallen.solFall=0; fallen.solFlash=0; fallen.solAim=0;
         const bow=this.archers.find(ar=>ar.a===a);
-        if (bow) bow.g.visible=false;
+        if (bow) {                                               // 弓脱手，掉在城头上斜躺着（照弓在手里时的位置和朝向起落）
+          const hd=Puppets.hand(a,'F');
+          bow.g.holder=null; bow.g.facing=a.facing;
+          bow.g.solDrop={x0:hd?hd.x:a.x, y0:hd?hd.y+126*a.scale:a.y, x1:a.x+a.facing*30, y1:Stage.TOP, t:0};
+          bow.g.x=bow.g.solDrop.x0; bow.g.y=bow.g.solDrop.y0; bow.g.angle=a._propAngle||0;
+        }
         this.solHits.push({x:shot.tx,y:shot.ty,side:shot.side,age:0});
       } else {
-        this.solMarks.push({...shot,ty:shot.side?Stage.TOP+53:Stage.GROUND-12,age:0});
+        this.solMarks.push({...shot,age:0});                     // 没中：扎在地上或垛口上（落点就是射的时候定的）
       }
       cue(hit?'arrowHit':'arrowMiss',0.72);
     }
     this.solShots=this.solShots.filter(a=>a.t<a.dur);
-    this.solMarks=this.solMarks.filter(a=>(a.age+=dt)<4.8);
+    this.solMarks=this.solMarks.filter(a=>(a.age+=dt)<MARK_LIFE);
+    for (const ar of this.archers) {                             // 掉下去的弓：0.35 秒落到城头，转成斜躺
+      const d=ar.g.solDrop;
+      if (!d || d.t>=1) continue;
+      d.t=Math.min(1,d.t+dt/0.35);
+      const e=d.t*d.t;
+      ar.g.x=U.lerp(d.x0,d.x1,d.t); ar.g.y=U.lerp(d.y0,d.y1,e); ar.g.angle=U.lerp(d.a0??(d.a0=ar.g.angle||0),74,e);
+    }
     this.solHits=this.solHits.filter(a=>(a.age+=dt)<0.32);
   };
 
-  function drawArrow(ctx,a,q,fade) {
-    const dx=a.tx-a.sx,dy=a.ty-a.sy,arc=a.side?340:185;
-    const angle=Math.atan2(dy-arc*(1-2*q),dx);
-    ctx.save();ctx.translate(a.sx+q*dx,a.sy+q*dy-arc*q*(1-q));ctx.rotate(angle);
+  // 没中的箭扎住以后停多久（秒）：最后 0.6 秒淡掉
+  const MARK_LIFE=1.8;
+  // 一支箭：q = 飞到哪（0～1），stuck = 扎住了（箭头埋进去，只露箭杆和尾羽）
+  function drawArrow(ctx,a,q,fade,stuck) {
+    const arc=a.arc??(a.side?40:12);
+    const dx=a.tx-a.sx,dy=a.ty-a.sy;
+    const angle=Math.atan2(dy-arc*4*(1-2*q),dx);
+    ctx.save();ctx.translate(a.sx+q*dx,a.sy+q*dy-arc*4*q*(1-q));ctx.rotate(angle);
     ctx.globalAlpha=fade;ctx.strokeStyle='#ecd6a2';ctx.lineWidth=2.6;ctx.beginPath();
-    ctx.moveTo(-51,0);ctx.lineTo(0,0);ctx.moveTo(-47,-4);ctx.lineTo(-39,0);ctx.lineTo(-47,4);ctx.stroke();
-    ctx.fillStyle='#4b3a2c';ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(-8,-4);ctx.lineTo(-8,4);ctx.fill();ctx.restore();
+    if (stuck) { ctx.moveTo(-51,0);ctx.lineTo(-9,0); }
+    else ctx.moveTo(-51,0),ctx.lineTo(0,0);
+    ctx.moveTo(-47,-4);ctx.lineTo(-39,0);ctx.lineTo(-47,4);ctx.stroke();
+    if (!stuck) { ctx.fillStyle='#4b3a2c';ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(-8,-4);ctx.lineTo(-8,4);ctx.fill(); }
+    ctx.restore();
   }
   const stepEnemy=night.enemyStep;
   night.enemyStep=function(dt) {
@@ -149,7 +200,7 @@
   night.drawFx=function(ctx,now,light) {
     drawFx.call(this,ctx,now,light);
     for (const a of this.solShots) drawArrow(ctx,a,a.t/a.dur,0.98);
-    for (const a of this.solMarks) drawArrow(ctx,a,1,U.clamp(4.8-a.age,0,0.91));
+    for (const a of this.solMarks) drawArrow(ctx,a,1,U.clamp((MARK_LIFE-a.age)/0.6,0,0.91),true);
     for (const h of this.solHits) {
       ctx.save();ctx.globalAlpha=1-h.age/0.32;ctx.fillStyle='#ffd788';
       for(let i=0;i<6;i++) {

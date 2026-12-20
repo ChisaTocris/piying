@@ -591,11 +591,40 @@ const Puppets = (function () {
     };
   }
   const WOOD = [128, 86, 48, 0.92];
-  const drawBow = still('gong', [-54, -132, 64, 264], p => {            // 弓：反曲角弓只取弯弧（弓长查不到，估；《会典》弓面宽三指）；全长约 0.78 个影人高
-    p.line([[-7, -118], [-33, -80], [-42, -27], [-43, 0], [-42, 27], [-33, 80], [-7, 118]], 7, { color: [96, 66, 44, 0.95], smooth: true });
-    p.line([[-7, -118], [-7, 118]], 1.3, { color: [235, 225, 195, 0.85] });
-    p.shape([[-13, -11], [1, -11], [1, 11], [-13, 11]], [70, 46, 30, 0.95], { sharp: true, line: 1.3 });   // 握把缠皮
+  // 弓：反曲角弓（弓长查不到，估；《会典》弓面宽三指）；全长约 0.78 个影人高。
+  // 前手攥在握把上（原点），弓背往前（朝射的方向）鼓，两头弓梢往回、梢尖再往前翻一点；弦在后面。
+  // 弓身画一次存小图；弦每帧现画：拉弓时弦被后手拉到脸边成一个尖角，搭着一支箭（甲 12-19 21:56“弓箭为什么是这样的”）
+  const BOW_TIP = [-17, 118];
+  const drawBowArc = still('gong', [-40, -132, 56, 264], p => {
+    p.line([[-11, -126], [-20, -112], [-17, -84], [-8, -44], [0, 0], [-8, 44], [-17, 84], [-20, 112], [-11, 126]], 7, { color: [96, 66, 44, 0.95], smooth: true });
+    p.shape([[-6, -12], [6, -12], [6, 12], [-6, 12]], [70, 46, 30, 0.95], { sharp: true, line: 1.3 });   // 握把缠皮
   });
+  // pull：0 = 弦直着（没拉），1 = 拉满；nock = 拉满时弦的中点（弓自己的坐标，后手在哪）
+  function drawBow(ctx, pull, nock) {
+    drawBowArc(ctx);
+    const [tx, ty] = BOW_TIP;
+    let mx = tx, my = 0;
+    if (pull > 0.02 && nock) { mx = tx + (Math.min(nock[0], tx) - tx) * pull; my = U.clamp(nock[1], -60, 60) * pull; }
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(52,34,22,0.95)'; ctx.lineWidth = 1.6;   // 弦（景片是正片叠底画的，浅色会看不见）
+    ctx.beginPath(); ctx.moveTo(tx, -ty); ctx.lineTo(mx, my); ctx.lineTo(tx, ty); ctx.stroke();
+    if (pull > 0.25) {                                                  // 搭在弦上的箭：从弦的尖角穿过握把往前伸出一截
+      const dx = -mx, dy = -my, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+      const ex = ux * 22, ey = uy * 22;                                  // 箭头露在握把前面 22
+      ctx.globalAlpha = U.clamp((pull - 0.25) / 0.3, 0, 1);
+      ctx.strokeStyle = 'rgba(122,84,48,0.98)'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.fillStyle = 'rgba(75,58,44,0.95)';
+      ctx.beginPath(); ctx.moveTo(ex + ux * 9, ey + uy * 9); ctx.lineTo(ex - uy * 3.5, ey + ux * 3.5); ctx.lineTo(ex + uy * 3.5, ey - ux * 3.5); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(70,48,30,0.95)'; ctx.lineWidth = 1.8;   // 尾羽
+      ctx.beginPath();
+      ctx.moveTo(mx + ux * 4, my + uy * 4); ctx.lineTo(mx + ux * 12 - uy * 4, my + uy * 12 + ux * 4);
+      ctx.moveTo(mx + ux * 4, my + uy * 4); ctx.lineTo(mx + ux * 12 + uy * 4, my + uy * 12 - ux * 4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   const drawSpear = still('changmao', [-12, -380, 24, 456], p => {             // 长矛：杆、芦叶形的矛头（敌兵的：演绎）
     p.shape([[-2.6, 72], [2.6, 72], [2.6, -330], [-2.6, -330]], WOOD, { sharp: true, line: 1.3 });
     p.shape([[0, -374], [6.4, -352], [5.2, -337], [0, -330], [-5.2, -337], [-6.4, -352]], [206, 202, 192, 0.62], { line: 1.4 });
@@ -697,7 +726,19 @@ const Puppets = (function () {
     longqi:   { butt: 60, paint: (ctx) => drawBanner(ctx) },
     jiapai:   { butt: 40, paint: (ctx) => drawPlacard(ctx) },
     huoba:    { butt: 40, paint: (ctx, a, now) => { drawStick(ctx); flame(ctx, now); } },
-    gong:     { butt: 118, paint: (ctx) => drawBow(ctx) },
+    gong:     { butt: 126, paint: (ctx, a) => {
+      // 拿在手里拉弓时：后手（弦被拉到的地方）换到弓自己的坐标里
+      const h = a.holder, fr = a._frame, pull = h ? (h.solAim || 0) : 0;
+      let nock = null;
+      if (fr && pull > 0.02) {
+        const hb = hand(h, 'B');
+        if (hb) {
+          const lx = (hb.x - fr.x) / (fr.f * fr.sc), ly = (hb.y - fr.y) / fr.sc, r = U.rad(fr.ang);
+          nock = [lx * Math.cos(r) + ly * Math.sin(r), -lx * Math.sin(r) + ly * Math.cos(r)];
+        }
+      }
+      drawBow(ctx, fr ? pull : 0, nock);
+    } },
     tong:     { butt: 60, paint: (ctx, a) => bucket(ctx, a.water || 0) },
     caoshu:   { butt: 18, shoulder: true, paint: (ctx) => drawBundle(ctx) },
     bing:     { ice: true },
@@ -721,6 +762,7 @@ const Puppets = (function () {
             h._carry = name; h._carryAt = performance.now();
           }
         }
+        a._frame = held ? { x, y, f, sc, ang } : null;   // 弓要拿它把后手换到弓自己的坐标里
         ctx.translate(x, y); ctx.scale(f * sc, sc); ctx.rotate(U.rad(ang));
         if (!held) ctx.translate(0, -S.butt);
         ctx.globalCompositeOperation = 'multiply';
