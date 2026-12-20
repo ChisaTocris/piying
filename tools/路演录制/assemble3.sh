@@ -1,5 +1,5 @@
 set -e
-# 路演视频 v3（3 分钟）：开场 v5 + 游戏。第一日剪掉军士那一个（74.5–99.3 秒，0.4 秒淡入淡出接），其余各段提速
+# 路演视频 v3（3 分钟）：开场 v5 + 游戏。第一日剪掉军士那一个（74.5–102.2 秒，0.4 秒淡入淡出接），其余各段提速
 cd "$(dirname "$0")"   # 在这个文件夹里跑
 OPEN=${OPEN:-../../视频/居庸关开场_v5.mp4}   # 开场视频
 G=${1:-road3_game.mp4}; python3 mix.py $G.json ${G%.mp4}_mix.f32; M=${G%.mp4}_mix.f32; OUT=${OUT:-居庸七日_路演视频_v3.mp4}
@@ -15,7 +15,7 @@ cut(){ # 名字 起 止 倍速 [结尾淡出秒]
 ffmpeg -v error -y -i "$OPEN" -vf "fps=30,scale=1920:1080,setsar=1" -af aresample=48000 $ENC seg3/s0.mp4
 cut s1 0 20 1.25
 cut s2a 20 74.5 1.4
-cut s2b 99.3 136.7 1.4
+cut s2b 102.2 136.7 1.4
 cut s3 136.7 153 1.4
 cut s4 153 247 2.5
 cut s5 247 279 1.4
