@@ -507,6 +507,8 @@ const NightScene = {
   // 敌兵上台：持矛的步兵，后面跟着草束木板
   dress(e, opt) {
     e.a = this.put('bubing', opt);
+    // 敌兵是关下的人：爬梯子爬到半截也不换方向，签子一直从下面来（不然爬过半墙那一下，签子会从脚底一下跳到头顶）
+    e.a.rodsUp = false;
     e.a.act = 'spearWalk';
     e.p = this.put('caoshu', Object.assign({}, opt, { z: opt.z + 0.5 }));
     e.p.holder = e.a;                       // 扛在肩上（P2 的画法：holder 是谁就跟着谁）

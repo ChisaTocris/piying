@@ -59,7 +59,7 @@ const SolCast = (() => {
   const command=variant(rider,'solYangJun',red,'command',player.parts['头']);
   const elder=variant(player,'solElder',brown,null,bareHead(true),dark);
   const child=variant(player,'solChild',[132,107,66,1],null,bareHead(false),brown);
-  function falling(ctx,a) { Puppet.draw(ctx,a.inst,a.x,a.y,a.facing,{scale:a.scale,alpha:a.alpha,fall:a.solFall||0,flash:a.solFlash||0,rodShow:a.rodShow}); }
+  function falling(ctx,a) { Puppet.draw(ctx,a.inst,a.x,a.y,a.facing,{scale:a.scale,alpha:a.alpha,fall:a.solFall||0,flash:a.solFlash||0,rodShow:a.rodShow,rodsUp:a.rodsUp}); }
   [player,PUPPETS.laojun,PUPPETS.junshi].forEach(d=>{
     d.parts['身']=coat(red);
     d.parts['上臂']=sleeve(d.parts['上臂'],red,46,false);
