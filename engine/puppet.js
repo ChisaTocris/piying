@@ -637,7 +637,7 @@ const Puppet = {
     ctx.filter = 'none';
     ctx.lineCap = 'round';
     RODS.forEach((rod, i) => {
-      if (i === 0 && !LOOK.bodyRod) return;
+      if (i === 0) return;   // 甲 12-19 23:21：身上中间那根，V1、V2 都永远不画（不看 bodyRod 设置）
       const a = tops[i], k = alpha * R.vis[i], w = rod[3];
       if ((up ? a[1] <= bottom : a[1] >= bottom) || k < 0.02) return;
       const t = (bottom - a[1]) / (hand[1] - a[1]);             // 只画到幕布下边

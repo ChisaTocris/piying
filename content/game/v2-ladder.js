@@ -1,10 +1,74 @@
 // =============================================================
-// V2（甲 12-19 22:57）：两个敌兵一前一后扛着梯子，跟着骑兵一起来；到城墙下把梯子立起来搭上墙，
-// 一个扶着梯脚，一个慢慢往上爬。两个人手里都不拿兵器。被打退时扛起梯子走。
-// 这一个文件整个去掉（连 index.html 里那一行），就回到 V1 的爬梯子。
-// 攻城用梯子是演绎（史料写的是“运板木草束以攻居庸关”）。
+// V1 / V2（甲 12-19 22:57、23:21）
+// · 首页“设置”里多一行“版本”：V1 / V2，点了记住、重新载入。地址里加 ?ver=V1 或 ?ver=V2 也能临时指定。没选过就是 V2。
+// · V1 = 22:57 那一刻的样子；V2 = 下面这些。两个版本身上中间那根签子都不画（engine/puppet.js 的 drawRods 里写死了）。
+// · V2：① 人物（影人，连骑马的人和马）都是原来的 0.9 倍，城墙、城楼、道具、景不变；
+//       ② 两个敌兵一前一后扛着梯子，跟着骑兵一起来；到城墙下把梯子立起来搭上墙，
+//         一个扶着梯脚，一个慢慢往上爬。两个人手里都不拿兵器。被打退时扛起梯子走。攻城用梯子是演绎（史料写的是“运板木草束以攻居庸关”）。
 // =============================================================
+const GAME_VERSION = (() => {
+  let v = null;
+  try { v = new URLSearchParams(location.search).get('ver'); } catch (e) {}
+  if (v !== 'V1' && v !== 'V2') { try { v = localStorage.getItem('juyong.version'); } catch (e) {} }
+  return v === 'V1' ? 'V1' : 'V2';
+})();
+window.GAME_VERSION = GAME_VERSION;
+
+// ---------- 设置页：音量下面加一行“版本  V1  V2” ----------
 (() => {
+  const BACK = { id: 'back', x: 840, y: 790, w: 240, h: 84 };
+  const VER = [{ id: 'verV1', v: 'V1', x: 676, y: 664, w: 260, h: 84 }, { id: 'verV2', v: 'V2', x: 984, y: 664, w: 260, h: 84 }];
+  const zones = Flow.titleZones;
+  Flow.titleZones = function () {
+    const z = zones.call(this);
+    if (this.titlePage !== 'settings' || this.unroll) return z;
+    return z.filter(q => q.id !== 'back').concat(VER, [BACK]);
+  };
+  const choose = v => {
+    if (v === GAME_VERSION) return;
+    try { localStorage.setItem('juyong.version', v); } catch (e) {}
+    let url = location.href.replace(/([?&])ver=V[12](&|$)/, '$1').replace(/[?&]$/, '');
+    location.href = url;          // 重新载入，换成选的那个版本
+  };
+  const update = Flow.updateTitle;
+  Flow.updateTitle = function (dt, clicks) {
+    if (this.titlePage === 'settings' && !this.unroll && clicks && clicks.length) {
+      const rest = [];
+      for (const c of clicks) { const z = UI.hit(VER, c.x, c.y); if (z) choose(z.v); else rest.push(c); }
+      clicks = rest;
+    }
+    return update.call(this, dt, clicks);
+  };
+  const draw = Flow.drawTitle;
+  Flow.drawTitle = function (ctx) {
+    draw.call(this, ctx);
+    if (this.titlePage !== 'settings' || this.unroll) return;
+    ctx.save();
+    ctx.globalAlpha = U.clamp(this.titleT / 0.8, 0, 1);
+    U.text(ctx, '版本', 632, 706, 40, 'rgba(236,220,186,0.95)', { align: 'right', bold: true });
+    for (const b of VER) {
+      const on = b.v === GAME_VERSION;
+      UI.button(ctx, b, on ? b.v + ' ✓' : b.v, on || UI.hover([b]) === b, { size: 38 });
+    }
+    ctx.restore();
+  };
+})();
+
+(() => {
+  if (GAME_VERSION !== 'V2') return;
+
+  // ① 人物都是 0.9 倍（每个影人自己的 size.scale 乘 0.9；几个人共用一份的只乘一次）。道具（prop）不动
+  const seen = new Set();
+  for (const d of Object.values(Puppets.defs || {})) {
+    if (!d || d.prop || !d.size || !d.parts || seen.has(d.size)) continue;
+    seen.add(d.size); d.size.scale = (d.size.scale || 1) * 0.9;
+  }
+  if (typeof SolCast !== 'undefined') for (const d of Object.values(SolCast)) {
+    if (!d || d.prop || !d.size || !d.parts || seen.has(d.size)) continue;
+    seen.add(d.size); d.size.scale = (d.size.scale || 1) * 0.9;
+  }
+
+  // ② 梯子
   const night = Scenes.get('night');
   if (!night) return;
   NIGHT.climbSec = 46;                          // 爬得很慢（V1 是 32 秒爬满一面墙）
